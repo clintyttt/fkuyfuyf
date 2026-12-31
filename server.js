@@ -12,7 +12,7 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
 const TURN_SECONDS = 60;
-const DATA_DIR = path.join(__dirname, "data");
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "gastersitos.json");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -61,8 +61,22 @@ const SHOP_ITEMS = [
     {id:"frame_sunset",name:"Sunset Frame",description:"Warm sunset colours.",category:"frames",price:145,icon:"🌅"},
     {id:"frame_ice",name:"Ice Frame",description:"Cold and bright.",category:"frames",price:145,icon:"🧊"},
     {id:"frame_neon",name:"Neon Frame",description:"A bright arcade frame.",category:"frames",price:180,icon:"💡"},
-    {id:"frame_void",name:"Void Frame",description:"A frame from the void.",category:"frames",price:220,icon:"🕳️"}
+    {id:"frame_void",name:"Void Frame",description:"A frame from the void.",category:"frames",price:220,icon:"🕳️"},
+
+    // Semillas del huerto. Se pueden comprar repetidamente.
+    {id:"seed_carrot",name:"Semillas de zanahoria",description:"Crece en 30 segundos. Venta: 18 Gastersitos.",category:"seeds",price:8,icon:"🥕",crop:"carrot"},
+    {id:"seed_tomato",name:"Semillas de tomate",description:"Crece en 60 segundos. Venta: 42 Gastersitos.",category:"seeds",price:18,icon:"🍅",crop:"tomato"},
+    {id:"seed_pumpkin",name:"Semillas de calabaza",description:"Crece en 120 segundos. Venta: 100 Gastersitos.",category:"seeds",price:40,icon:"🎃",crop:"pumpkin"},
+    {id:"seed_crystal",name:"Semillas mágicas",description:"Crece en 240 segundos. Venta: 250 Gastersitos.",category:"seeds",price:90,icon:"💎",crop:"crystal"}
 ];
+
+const CROPS = {
+    carrot:{name:"Zanahoria",icon:"🥕",growMs:30_000,sell:18},
+    tomato:{name:"Tomate",icon:"🍅",growMs:60_000,sell:42},
+    pumpkin:{name:"Calabaza",icon:"🎃",growMs:120_000,sell:100},
+    crystal:{name:"Fruta mágica",icon:"💎",growMs:240_000,sell:250}
+};
+const GARDEN_PLOTS = 6;
 
 const ACHIEVEMENTS = [
     {id:"bronze",name:"First Steps",subtitle:"Bronze",description:"Adivina 1 personaje.",requirement:1,reward:25,icon:"🥉"},
@@ -91,15 +105,17 @@ if (fs.existsSync(DATA_FILE)) {
     }
 }
 
-let saveQueue = Promise.resolve();
-
 function saveDatabase() {
-    saveQueue = saveQueue.then(() => {
+    try {
+        fs.mkdirSync(DATA_DIR,{recursive:true});
         const temp = DATA_FILE + ".tmp";
         fs.writeFileSync(temp,JSON.stringify(database,null,2),"utf8");
         fs.renameSync(temp,DATA_FILE);
-    }).catch(error => console.error("Save error:",error));
-    return saveQueue;
+        return true;
+    } catch (error) {
+        console.error("Save error:",error);
+        return false;
+    }
 }
 
 function getProfile(id) {
@@ -114,7 +130,9 @@ function getProfile(id) {
             totalGames:0,
             totalGuesses:0,
             totalClicks:0,
-            achievements:[]
+            achievements:[],
+            seeds:{carrot:0,tomato:0,pumpkin:0,crystal:0},
+            garden:Array.from({length:GARDEN_PLOTS},()=>null)
         };
     }
 
@@ -128,6 +146,11 @@ function getProfile(id) {
     p.totalGames = Number(p.totalGames)||0;
     p.totalGuesses = Number(p.totalGuesses)||0;
     p.totalClicks = Number(p.totalClicks)||0;
+    p.seeds = p.seeds && typeof p.seeds === "object" ? p.seeds : {};
+    for (const cropId of Object.keys(CROPS)) p.seeds[cropId] = Math.max(0,Math.floor(Number(p.seeds[cropId])||0));
+    p.garden = Array.isArray(p.garden) ? p.garden : [];
+    while (p.garden.length < GARDEN_PLOTS) p.garden.push(null);
+    p.garden = p.garden.slice(0,GARDEN_PLOTS);
 
     return p;
 }
@@ -142,6 +165,8 @@ function profilePayload(p) {
         totalGuesses:p.totalGuesses,
         totalClicks:p.totalClicks,
         achievements:p.achievements,
+        seeds:p.seeds,
+        garden:p.garden,
         catalog:SHOP_ITEMS,
         achievementCatalog:ACHIEVEMENTS
     };
@@ -380,6 +405,7 @@ io.on("connection",socket=>{
         const profile=getProfile(profileId);
         if(!profile)return cb({ok:false,error:"Perfil no válido."});
         socket.data.profileId=profileId;
+        saveDatabase();
         cb({ok:true,profile:profilePayload(profile)});
     });
 
@@ -431,17 +457,60 @@ io.on("connection",socket=>{
         const item=SHOP_ITEMS.find(i=>i.id===itemId);
         if(!item)return cb({ok:false,error:"Objeto inexistente."});
 
-        if(profile.inventory.includes(item.id))
+        const isSeed = item.category === "seeds";
+        if(!isSeed && profile.inventory.includes(item.id))
             return cb({ok:false,error:"Ya tienes este objeto."});
 
         if(profile.coins<item.price)
             return cb({ok:false,error:"No tienes suficientes Gastersitos."});
 
         profile.coins-=item.price;
-        profile.inventory.push(item.id);
+        if (isSeed) {
+            const cropId = item.crop;
+            if (!CROPS[cropId]) return cb({ok:false,error:"Semilla no válida."});
+            profile.seeds[cropId] = (profile.seeds[cropId] || 0) + 1;
+        } else {
+            profile.inventory.push(item.id);
+        }
 
-        saveDatabase();
+        if (!saveDatabase()) return cb({ok:false,error:"No se pudo guardar la compra. Inténtalo de nuevo."});
         cb({ok:true,profile:profilePayload(profile)});
+    });
+
+    // HUERTO: las operaciones se validan en el servidor y quedan guardadas en disco.
+    socket.on("garden:plant",({plotIndex,cropId},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const profile=getProfile(socket.data.profileId);
+        if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        const index=Number(plotIndex);
+        if(!Number.isInteger(index)||index<0||index>=GARDEN_PLOTS)
+            return reply({ok:false,error:"Parcela no válida."});
+        if(!CROPS[cropId])return reply({ok:false,error:"Cultivo no válido."});
+        if(profile.garden[index])return reply({ok:false,error:"Esta parcela ya está ocupada."});
+        if((profile.seeds[cropId]||0)<1)return reply({ok:false,error:"No tienes semillas de ese cultivo."});
+        profile.seeds[cropId]--;
+        profile.garden[index]={cropId,plantedAt:Date.now(),readyAt:Date.now()+CROPS[cropId].growMs};
+        if(!saveDatabase())return reply({ok:false,error:"No se pudo guardar la plantación."});
+        reply({ok:true,profile:profilePayload(profile)});
+    });
+
+    socket.on("garden:harvest",({plotIndex},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const profile=getProfile(socket.data.profileId);
+        if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        const index=Number(plotIndex);
+        if(!Number.isInteger(index)||index<0||index>=GARDEN_PLOTS)
+            return reply({ok:false,error:"Parcela no válida."});
+        const planted=profile.garden[index];
+        if(!planted)return reply({ok:false,error:"Esta parcela está vacía."});
+        const crop=CROPS[planted.cropId];
+        if(!crop)return reply({ok:false,error:"Cultivo no válido."});
+        if(Date.now()<Number(planted.readyAt||0))
+            return reply({ok:false,error:"Todavía no está listo para recoger."});
+        profile.garden[index]=null;
+        profile.coins+=crop.sell;
+        if(!saveDatabase())return reply({ok:false,error:"No se pudo guardar la cosecha."});
+        reply({ok:true,reward:crop.sell,profile:profilePayload(profile)});
     });
 
     socket.on("shop:equip",({itemId},cb)=>{
