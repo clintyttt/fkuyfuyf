@@ -14,10 +14,10 @@
 <body>
 <div class="wrap">
 <header><div><h1>🎮 LOS JUEGOS DE CLINTY</h1><div class="muted">Juega, dibuja y ríete con tus amigos</div></div><div><div class="status" id="connectionStatus">Conectando…</div><strong>💜 <span id="coinBalance">0</span> Gastersitos</strong><div class="small" id="profileStats"></div></div></header>
-<nav class="nav"><button id="navGame">Juego</button><button id="mainMenuBtn" class="secondary">🏠 Menú principal</button><button id="navShop" class="secondary">Tienda</button><button id="navInventory" class="secondary">Inventario</button><button id="navAchievements" class="secondary">Logros</button><button id="navGarden" class="secondary">🌱 Huerto</button></nav>
+<nav class="nav"><button id="navGame">Juego</button><button id="mainMenuBtn" class="secondary">🏠 Menú principal</button><button id="navShop" class="secondary">Tienda</button><button id="navInventory" class="secondary">Inventario</button><button id="navAchievements" class="secondary">Logros</button><button id="navGarden" class="secondary">🌱 Huerto</button><button id="navDino" class="secondary">🦖 Dino Run</button></nav>
 <section id="gamePage">
 <div id="home" class="panel"><h2>Entrar a una sala</h2><label>Tu nombre</label><input id="playerName" maxlength="20" placeholder="Jugador"><label>Modo de juego para la nueva sala</label><select id="gameModeSelect"><option value="who">🎭 ¿Quién es Quién?</option><option value="gartic">✏️ Gartic Phone</option></select><div class="row"><button id="createBtn">Crear sala</button><div><label>Código de sala</label><input id="roomCode" maxlength="5" placeholder="ABCDE"></div><button id="joinBtn">Unirse</button></div><p id="homeMsg" class="small"></p></div>
-<div id="lobby" class="panel hidden"><div class="row"><div><h2>Sala <span id="codeDisplay"></span></h2><p id="lobbyInfo" class="muted"></p></div><button id="copyBtn" class="secondary">Copiar código</button></div><h3>Jugadores</h3><div id="lobbyPlayers" class="grid"></div><hr><div id="whoLobbyControls"><h3>Tu personaje</h3><div class="row"><div><label>Nombre del personaje</label><input id="charName" maxlength="32" placeholder="Nombre"></div><div><label>Imagen</label><input id="charImage" type="file" accept="image/*"></div><button id="addCardBtn">Guardar personaje</button></div><p id="cardMsg" class="small"></p></div><div id="garticLobbyControls" class="hidden"><h3>✏️ Configuración de Gartic Phone</h3><label>Modo de partida</label><select id="garticModeSelect"><option value="normal">Normal — Frase, dibujo y adivinanza</option><option value="ice">Rompehielos — Compartir frases</option></select><p class="small muted">Solo el anfitrión puede cambiar este modo. Todos conservan sus avatares, monedas, tienda e inventario.</p></div><div id="hostStart"><button id="startBtn" disabled>Empezar partida</button></div><div id="giftPanel" class="panel hidden"><h3>🎁 Regalar Gastersitos</h3><div class="row"><select id="giftTarget"></select><input id="giftAmount" type="number" min="1" max="10000" value="10"><button id="giftBtn">Enviar regalo</button></div><p id="giftMessage" class="small"></p></div></div>
+<div id="lobby" class="panel hidden"><div class="row"><div><h2>Sala <span id="codeDisplay"></span></h2><p id="lobbyInfo" class="muted"></p></div><button id="copyBtn" class="secondary">Copiar código</button></div><h3>Jugadores</h3><div id="lobbyPlayers" class="grid"></div><hr><div id="whoLobbyControls"><h3>Tu personaje</h3><div class="row"><div><label>Nombre del personaje</label><input id="charName" maxlength="32" placeholder="Nombre"></div><div><label>Imagen</label><input id="charImage" type="file" accept="image/*"></div><button id="addCardBtn">Guardar personaje</button></div><p id="cardMsg" class="small"></p></div><div id="garticLobbyControls" class="hidden"><h3>✏️ Configuración de Gartic Phone</h3><label>Modo de partida</label><select id="garticModeSelect"><option value="normal">Normal — Frase, dibujo y adivinanza</option><option value="ice">Rompehielos — Compartir frases</option></select><div class="row"><label>Tiempo para escribir<select id="garticWriteTime"><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="90">90 segundos</option><option value="120" selected>2 minutos</option><option value="180">3 minutos</option><option value="300">5 minutos</option></select></label><label>Tiempo para dibujar<select id="garticDrawTime"><option value="30">30 segundos</option><option value="60" selected>1 minuto</option><option value="90">90 segundos</option><option value="120">2 minutos</option><option value="180">3 minutos</option><option value="300">5 minutos</option></select></label></div><button id="saveGarticTimers" class="secondary">Guardar tiempos</button><p class="small muted">Solo el anfitrión puede cambiar el modo y los tiempos.</p></div><div id="hostStart"><button id="startBtn" disabled>Empezar partida</button></div><div id="giftPanel" class="panel hidden"><h3>🎁 Regalar Gastersitos</h3><div class="row"><select id="giftTarget"></select><input id="giftAmount" type="number" min="1" max="10000" value="10"><button id="giftBtn">Enviar regalo</button></div><p id="giftMessage" class="small"></p></div></div>
 <div id="game" class="panel hidden"><div id="whoGameUI"><div class="row"><h2>Ronda <span id="roundNumber">1</span></h2><h2>⏱ <span id="timer">60</span></h2></div><p>Turno de: <strong id="turnName">—</strong></p><p id="gameMsg" class="muted"></p><div id="gamePlayers" class="grid"></div><div id="guessArea" class="row"><input id="guessInput" placeholder="¿Quién eres?"><button id="guessBtn">Adivinar</button></div><div id="waitingArea" class="panel hidden">Espera tu turno…</div><div id="finishedArea" class="panel hidden"><h2 id="finishTitle">Partida terminada</h2><p id="finishText"></p><div id="finalRanking"></div><button id="newGameBtn" class="hidden">Nueva partida</button><p id="hostWait" class="small"></p></div><textarea id="notes" rows="3" placeholder="Tus notas privadas…"></textarea><button id="clearNotes" class="secondary">Borrar notas</button></div><div id="garticGameUI" class="hidden"><h2>✏️ Gartic Phone</h2><p id="garticStatus" class="muted"></p><div id="garticPromptPhase" class="hidden"><h3>Escribe una frase</h3><p class="small">Puede ser una idea divertida o una situación absurda. Los demás la dibujarán.</p><input id="garticPhrase" maxlength="240" placeholder="Escribe tu frase..."><button id="garticPhraseBtn">Enviar frase</button></div><div id="garticDrawPhase" class="hidden"><h3>Dibuja esta frase</h3><p id="garticSourcePhrase" class="badge"></p><canvas id="garticCanvas" width="500" height="500"></canvas><div class="toolbar"><button id="garticPencil">Lápiz</button><button id="garticErase" class="secondary">Goma</button><button id="garticClear" class="secondary">Limpiar</button><input id="garticColor" type="color" value="#222222" style="width:65px"></div><button id="garticDrawSubmit">Enviar dibujo</button></div><div id="garticGuessPhase" class="hidden"><h3>¿Qué representa este dibujo?</h3><img id="garticShownDrawing" class="character" style="max-width:500px;height:auto;background:white"><input id="garticGuessText" maxlength="240" placeholder="Escribe tu respuesta..."><button id="garticGuessBtn">Enviar respuesta</button></div><div id="garticIcePhase" class="hidden"><h3>🧊 Rompehielos</h3><p class="small">Esta frase se muestra a todos, incluida la persona que la escribió.</p><div id="garticIcePhrase" class="panel" style="font-size:1.3rem;text-align:center"></div><p id="garticIceAuthor" class="muted"></p><button id="garticNextIce" class="hidden">Siguiente frase</button></div><div id="garticWaiting" class="panel hidden">Esperando a los demás jugadores…</div><div id="garticAlbum" class="hidden"><h3>📖 Álbum de la partida</h3><button id="garticNarrator" class="secondary">🔊 Leer álbum en voz alta</button><div id="garticAlbumContent"></div><button id="garticNewGame" class="hidden">Nueva partida</button></div></div></div>
 </section>
 <aside id="clickerPanel" class="hidden" aria-label="Minijuego clicker">
@@ -38,6 +38,7 @@
 <div id="gardenGrid" class="grid"></div>
 <p id="gardenMessage" class="small"></p>
 </section>
+<section id="dinoPage" class="panel hidden"><h2>🦖 Clinty Dino Run</h2><p class="muted">Juega mientras esperas en cualquier modo. Cada 100 puntos equivalen a 1 Gastersito.</p><canvas id="dinoCanvas" width="760" height="230" style="width:100%;background:#f5f2e8;border-radius:12px;touch-action:manipulation"></canvas><div class="row"><strong>Puntos: <span id="dinoScore">0</span></strong><button id="dinoStart">Empezar / Reiniciar</button><button id="dinoClaim" class="secondary">Canjear puntos</button></div><p id="dinoMessage" class="small">Pulsa ESPACIO, ↑ o toca para saltar.</p></section>
 <section class="panel"><h2>🎨 Editor de avatar</h2><div class="toolbar"><button id="pencilTool" class="tool-active">Lápiz</button><button id="bucketTool" class="secondary">Relleno</button><button id="undoBtn" class="secondary">Deshacer</button><button id="clearCanvas" class="secondary">Limpiar</button></div><div class="row"><label>Color<input id="brushColor" type="color" value="#6b42a8"></label><label>Tamaño<input id="brushSize" type="range" min="1" max="30" value="5"></label></div><canvas id="drawCanvas" width="400" height="400"></canvas><button id="saveAvatar">Guardar avatar en la sala</button><p id="avatarMsg" class="small"></p></section>
 </div><div id="toast" class="hidden"></div>
 <script>
@@ -129,12 +130,14 @@ function navigate(page){
     $("inventoryPage").classList.toggle("hidden",page!=="inventory");
     $("achievementsPage").classList.toggle("hidden",page!=="achievements");
     $("gardenPage").classList.toggle("hidden",page!=="garden");
+    $("dinoPage").classList.toggle("hidden",page!=="dino");
 
     $("navGame").className=page==="game"?"":"secondary";
     $("navShop").className=page==="shop"?"":"secondary";
     $("navInventory").className=page==="inventory"?"":"secondary";
     $("navAchievements").className=page==="achievements"?"":"secondary";
     $("navGarden").className=page==="garden"?"":"secondary";
+    $("navDino").className=page==="dino"?"":"secondary";
     if(page==="garden")renderGarden();
 }
 
@@ -144,6 +147,7 @@ $("navShop").onclick=()=>navigate("shop");
 $("navInventory").onclick=()=>navigate("inventory");
 $("navAchievements").onclick=()=>navigate("achievements");
 $("navGarden").onclick=()=>navigate("garden");
+$("navDino").onclick=()=>navigate("dino");
 
 // BOTIGA
 function renderShop(){
@@ -814,6 +818,8 @@ function renderLobby(){
     $("whoLobbyControls").classList.toggle("hidden",room.mode==="gartic");
     $("garticLobbyControls").classList.toggle("hidden",room.mode!=="gartic");
     $("garticModeSelect").value=room.garticMode||"normal";
+    if(room.garticWriteSeconds)$("garticWriteTime").value=String(room.garticWriteSeconds);
+    if(room.garticDrawSeconds)$("garticDrawTime").value=String(room.garticDrawSeconds);
     $("startBtn").textContent=room.mode==="gartic"?"Empezar Gartic Phone":"Empezar partida";
     $("cardMsg").textContent="Puedes guardar o reemplazar tu personaje antes de iniciar la partida.";
     $("codeDisplay").textContent=room.code;
@@ -845,6 +851,7 @@ $("garticModeSelect").onchange=()=>{
     });
 };
 
+$("saveGarticTimers").onclick=()=>socket.emit("gartic:setTimers",{writeSeconds:Number($("garticWriteTime").value),drawSeconds:Number($("garticDrawTime").value)},r=>toast(r?.ok?"Tiempos guardados.":(r?.error||"Error al guardar tiempos.")));
 $("startBtn").onclick=()=>{
     socket.emit("game:start",result=>{
         if(!result.ok)$("cardMsg").textContent=result.error;
@@ -957,16 +964,18 @@ function renderGartic(){
     if(g.phase==="prompts"){
         if(!myPrompt){$("garticPromptPhase").classList.remove("hidden");$("garticPhraseBtn").disabled=false;}
         else{$("garticWaiting").classList.remove("hidden");$("garticWaiting").textContent="¡Frase enviada! Esperando a los demás…";}
-    }else if(g.phase==="draw"||g.phase==="guess"){
-        const isTurn=g.currentPlayerId===socket.id;
-        if(!isTurn){$("garticWaiting").classList.remove("hidden");$("garticWaiting").textContent="Esperando a que los demás dibujen o adivinen…";}
-        else if(g.phase==="draw"){$("garticDrawPhase").classList.remove("hidden");$("garticSourcePhrase").textContent=g.currentPhrase||"(Frase no disponible)";clearGarticCanvas();}
-        else{$("garticGuessPhase").classList.remove("hidden");$("garticShownDrawing").src=g.currentDrawing||"";}
-    }else if(g.phase==="ice"){
+    }else if(g.phase==="draw"){
+        $("garticDrawPhase").classList.remove("hidden");
+        if(!window._garticDrawingPhase){clearGarticCanvas();window._garticDrawingPhase=true;}
+        $("garticSourcePhrase").textContent=g.currentPhrase||"(No hay frase asignada)";
+        $("garticDrawSubmit").disabled=!!g.mySubmitted;
+        $("garticStatus").textContent=g.mySubmitted?"Dibujo enviado. Esperando al resto ("+g.submittedCount+"/"+g.playerCount+").":"Todos dibujan a la vez. Tiempo restante: "+Math.max(0,Math.ceil((g.deadline-Date.now())/1000))+" s";
+    }else if(g.phase!=="draw"){window._garticDrawingPhase=false;
+    if(g.phase==="ice"){
         $("garticIcePhase").classList.remove("hidden");const item=g.prompts?.[g.iceIndex];$("garticIcePhrase").textContent=item?.text||"";$("garticIceAuthor").textContent=item?"Escrito por: "+item.playerName:"";$("garticNextIce").classList.toggle("hidden",room.hostId!==socket.id);$("garticNextIce").textContent=g.iceIndex>=g.prompts.length-1?"Ver álbum":"Siguiente frase";
     }else if(g.phase==="album"){
         $("garticAlbum").classList.remove("hidden");$("garticAlbumContent").innerHTML=(g.album||[]).map((chain,i)=>`<div class="album-chain"><h3>Cadena ${i+1}</h3><p><strong>Frase inicial (${esc(chain.authorName)}):</strong> ${esc(chain.phrase)}</p><div>${(chain.entries||[]).map(entry=>entry.type==="draw"?`<div class="album-entry"><strong>${esc(entry.playerName)} dibujó</strong>${entry.image?`<img src="${entry.image}" alt="Dibujo">`:`<span>(Sin dibujo)</span>`}</div>`:`<div class="album-entry"><strong>${esc(entry.playerName)} adivinó</strong><span>${esc(entry.text)}</span></div>`).join("")}</div></div>`).join("");$("garticNewGame").classList.toggle("hidden",room.hostId!==socket.id);
-    }
+    }}
 }
 $("garticPhraseBtn").onclick=()=>{const value=$("garticPhrase").value.trim();if(!value)return toast("Escribe una frase.");$("garticPhraseBtn").disabled=true;socket.emit("gartic:submit",{value},r=>{if(!r?.ok){$("garticPhraseBtn").disabled=false;toast(r?.error||"No se pudo enviar.");}else $("garticPhrase").value="";});};
 $("garticDrawSubmit").onclick=()=>{const image=gCanvas.toDataURL("image/jpeg",0.72);$("garticDrawSubmit").disabled=true;socket.emit("gartic:submit",{image},r=>{ $("garticDrawSubmit").disabled=false;if(!r?.ok)toast(r?.error||"No se pudo enviar el dibujo.");});};
@@ -974,6 +983,18 @@ $("garticGuessBtn").onclick=()=>{const value=$("garticGuessText").value.trim();i
 $("garticNextIce").onclick=()=>socket.emit("gartic:next",r=>{if(!r?.ok)toast(r?.error||"No se pudo avanzar.");});
 $("garticNewGame").onclick=()=>socket.emit("room:newGame",r=>{if(!r?.ok)toast(r?.error||"No se pudo iniciar otra partida.");});
 $("garticNarrator").onclick=()=>{if(!room?.gartic?.album||!window.speechSynthesis)return toast("Tu navegador no dispone de narrador de voz.");window.speechSynthesis.cancel();const lines=[];room.gartic.album.forEach((chain,i)=>{lines.push("Cadena "+(i+1)+". Frase inicial de "+chain.authorName+": "+chain.phrase);(chain.entries||[]).forEach(entry=>{if(entry.type==="guess")lines.push(entry.playerName+" ha adivinado: "+entry.text);else lines.push(entry.playerName+" ha dibujado.");});});const utterance=new SpeechSynthesisUtterance(lines.join(". "));utterance.lang="es-ES";window.speechSynthesis.speak(utterance);};
+
+// DINO RUN disponible desde la pestaña en cualquier juego.
+const dinoCanvas=$("dinoCanvas"),dctx=dinoCanvas.getContext("2d");
+let dinoRunning=false,dinoScore=0,dinoY=165,dinoV=0,dinoObs=760,dinoFrame=0,dinoLast=0;
+function dinoDraw(){dctx.clearRect(0,0,760,230);dctx.fillStyle="#333";dctx.fillRect(0,190,760,3);dctx.font="34px sans-serif";dctx.fillText("🦖",65,dinoY);dctx.fillText("🌵",dinoObs,188);dctx.font="16px sans-serif";dctx.fillText("CLINTY RUN",12,24);}
+function dinoLoop(t){if(!dinoRunning)return;const dt=Math.min(32,t-dinoLast||16);dinoLast=t;dinoV+=.0018*dt;dinoY+=dinoV*dt;if(dinoY>165){dinoY=165;dinoV=0;}dinoObs-=.32*dt;if(dinoObs< -30){dinoObs=760;dinoScore+=10;}if(dinoObs<100&&dinoObs>55&&dinoY>140){dinoRunning=false;$("dinoMessage").textContent="¡Fin! Puntos: "+dinoScore;}else if(dinoObs<100&&dinoObs>55&&dinoY<=140)dinoScore+=1;$("dinoScore").textContent=dinoScore;dinoDraw();dinoFrame=requestAnimationFrame(dinoLoop);}
+function dinoJump(){if(dinoRunning&&dinoY>=165)dinoV=-.55;}
+$("dinoStart").onclick=()=>{cancelAnimationFrame(dinoFrame);dinoRunning=true;dinoScore=0;dinoY=165;dinoV=0;dinoObs=760;dinoLast=0;$("dinoScore").textContent="0";$("dinoMessage").textContent="¡Corre!";dinoFrame=requestAnimationFrame(dinoLoop);};
+dinoCanvas.addEventListener("pointerdown",dinoJump);
+document.addEventListener("keydown",e=>{if((e.code==="Space"||e.code==="ArrowUp")&&!$("dinoPage").classList.contains("hidden")){e.preventDefault();dinoJump();}});
+$("dinoClaim").onclick=()=>{const reward=Math.floor(dinoScore/100);if(reward<1)return toast("Necesitas 100 puntos por Gastersito.");socket.emit("clicker:claim",{clicks:Math.min(100,reward*100)},r=>{if(!r?.ok)return toast(r?.error||"No se pudo canjear.");profile=r.profile;updateProfile();dinoScore%=100;$("dinoScore").textContent=dinoScore;$("dinoMessage").textContent="¡Has conseguido "+r.reward+" Gastersitos!";});};
+dinoDraw();
 
 // TEMPORIZADOR
 function updateTimer(){
