@@ -967,6 +967,20 @@ io.on("connection",socket=>{
       for(let i=0;i<n;i++)e.hints.push({index:letters[i],at:Date.now()+Math.floor((i+1)*e.drawSeconds*1000/(n+1))});
       sendStates(room);reply({ok:true});
     });
+    socket.on("escribillo:stroke",({from,to,style}={},cb)=>{
+      const room=rooms.get(socket.data.room);const e=room?.escribillo;
+      if(!room||!room.started||room.mode!=="escribillo"||!e||e.phase!=="draw"||e.drawerId!==socket.id)return;
+      const pointOk=p=>p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))&&Math.abs(Number(p.x))<=700&&Math.abs(Number(p.y))<=420;
+      if(!pointOk(from)||!pointOk(to))return;
+      const safe={from:{x:Number(from.x),y:Number(from.y)},to:{x:Number(to.x),y:Number(to.y)},style:{color:/^#[0-9a-f]{6}$/i.test(style?.color||"")?style.color:"#222222",size:Math.max(1,Math.min(45,Number(style?.size)||6)),opacity:Math.max(0.05,Math.min(1,Number(style?.opacity)||1))}};
+      socket.to(room.code).emit("escribillo:stroke",safe);
+    });
+    socket.on("escribillo:canvasSync",({image}={},cb)=>{
+      const room=rooms.get(socket.data.room);const e=room?.escribillo;
+      if(!room||!room.started||room.mode!=="escribillo"||!e||e.phase!=="draw"||e.drawerId!==socket.id)return;
+      if(typeof image!=="string"||image.length>1500000)return;
+      e.drawing=image;socket.to(room.code).emit("escribillo:canvasSync",{image});
+    });
     socket.on("escribillo:drawing",({image}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="draw"||e.drawerId!==socket.id)return reply({ok:false,error:"No puedes enviar el dibujo."});if(typeof image!=="string"||image.length>2500000)return reply({ok:false,error:"Dibujo no válido."});e.drawing=image;sendStates(room);reply({ok:true});});
     socket.on("escribillo:guess",({guess}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="draw"||e.drawerId===socket.id)return reply({ok:false,error:"No puedes adivinar ahora."});if(e.guessed.some(x=>x.playerId===socket.id))return reply({ok:false,error:"Ya has acertado."});if(String(guess||"").trim().toLocaleLowerCase("es")!==e.word.toLocaleLowerCase("es"))return reply({ok:false,error:"No es correcto. ¡Sigue intentando!"});const elapsed=Math.max(0,e.drawSeconds*1000-(e.deadline-Date.now()));const points=Math.max(10,100-Math.floor(elapsed/1000)*2);e.guessed.push({playerId:socket.id,time:elapsed});e.scores[socket.id]=(e.scores[socket.id]||0)+points;if(!e.bonusAwarded){e.scores[e.drawerId]=(e.scores[e.drawerId]||0)+25;e.bonusAwarded=true;}if(e.guessed.length>=room.players.length-1){e.phase="vote";e.deadline=Date.now()+15000;}sendStates(room);reply({ok:true,points});});
     socket.on("escribillo:vote",({vote}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="vote"||e.drawerId===socket.id)return reply({ok:false,error:"No puedes votar ahora."});if(e.votes[socket.id])return reply({ok:false,error:"Ya has votado."});const v=Number(vote);if(![-1,1].includes(v))return reply({ok:false,error:"Voto no válido."});e.votes[socket.id]=v;e.scores[e.drawerId]=(e.scores[e.drawerId]||0)+v*5;if(Object.keys(e.votes).length>=room.players.length-1)advanceEscribillo(room);sendStates(room);reply({ok:true});});
