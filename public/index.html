@@ -7,7 +7,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <style>
 :root{--bg:#10101b;--panel:#1b1b2b;--panel2:#24243a;--text:#f4f2ff;--muted:#aaa8c4;--purple:#a879ff;--cyan:#62dff2;--green:#65e8a5;--border:#393650}
-*{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at top,#252044,#10101b 55%);color:var(--text);font-family:system-ui,Segoe UI,sans-serif;min-height:100vh} .wrap{width:min(1120px,94%);margin:24px auto} header,.panel{background:rgba(27,27,43,.96);border:1px solid var(--border);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 12px 35px #0004} header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap} h1,h2,h3,p{margin-top:0} h1{margin-bottom:4px} .muted,.small{color:var(--muted)} .small{font-size:.88rem} button,input,select,textarea{font:inherit;border-radius:10px;border:1px solid var(--border);padding:10px 13px} button{background:var(--purple);color:#171124;font-weight:750;cursor:pointer;border:0} button.secondary{background:#35334b;color:var(--text);border:1px solid var(--border)} button:disabled{opacity:.45;cursor:not-allowed} input,select,textarea{background:#11111d;color:var(--text);width:100%;margin:5px 0 12px} label{display:block;color:var(--muted);font-size:.9rem} .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .row>*{flex:1} .hidden{display:none!important} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px} .player,.shop-item,.achievement{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:center;min-width:0} .avatar{width:78px;height:78px;object-fit:cover;border-radius:50%;border:3px solid var(--purple);background:#333;display:inline-flex;align-items:center;justify-content:center} .character{width:100%;max-width:160px;height:140px;object-fit:contain;background:#151522;border-radius:10px} .character-name{font-weight:750;color:var(--cyan);margin:8px 0} .mystery{font-size:38px;padding:22px} .badge{display:inline-block;background:#4a356e;color:#eadcff;border-radius:20px;padding:4px 10px;font-size:.8rem} .shop-icon,.achievement-icon{font-size:32px} .shop-price{color:#d2a9ff;font-weight:700;margin:10px 0} .equipped,.unlocked{border-color:var(--green)} .achievement-progress{height:8px;background:#111;border-radius:8px;overflow:hidden;margin:10px 0} .achievement-progress>div{height:100%;background:var(--green)} .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px} #drawCanvas{width:min(100%,520px);height:auto;aspect-ratio:1/1;background:white;border:2px solid #777;border-radius:10px;touch-action:none;display:block;margin:10px auto} .tool-active{outline:2px solid var(--cyan)} #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#30244b;border:1px solid var(--purple);padding:12px 18px;border-radius:12px;z-index:20;max-width:90%;box-shadow:0 8px 30px #0008} .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px} .rank-row{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--border)} .sticker-display{font-size:26px} .status{font-size:.85rem;color:var(--cyan)}
+*{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at top,#252044,#10101b 55%);color:var(--text);font-family:system-ui,Segoe UI,sans-serif;min-height:100vh} .wrap{width:min(1120px,94%);margin:24px auto} header,.panel{background:rgba(27,27,43,.96);border:1px solid var(--border);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 12px 35px #0004} header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap} h1,h2,h3,p{margin-top:0} h1{margin-bottom:4px} .muted,.small{color:var(--muted)} .small{font-size:.88rem} button,input,select,textarea{font:inherit;border-radius:10px;border:1px solid var(--border);padding:10px 13px} button{background:var(--purple);color:#171124;font-weight:750;cursor:pointer;border:0} button.secondary{background:#35334b;color:var(--text);border:1px solid var(--border)} button:disabled{opacity:.45;cursor:not-allowed} input,select,textarea{background:#11111d;color:var(--text);width:100%;margin:5px 0 12px} label{display:block;color:var(--muted);font-size:.9rem} .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .row>*{flex:1} .hidden{display:none!important} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px} .player,.shop-item,.achievement{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:center;min-width:0} .avatar{width:78px;height:78px;object-fit:cover;border-radius:50%;border:3px solid var(--purple);background:#333;display:inline-flex;align-items:center;justify-content:center} .character{width:100%;max-width:160px;height:140px;object-fit:contain;background:#151522;border-radius:10px} .character-name{font-weight:750;color:var(--cyan);margin:8px 0} .mystery{font-size:38px;padding:22px} .badge{display:inline-block;background:#4a356e;color:#eadcff;border-radius:20px;padding:4px 10px;font-size:.8rem} .shop-icon,.achievement-icon{font-size:32px} .shop-price{color:#d2a9ff;font-weight:700;margin:10px 0} .equipped,.unlocked{border-color:var(--green)} .achievement-progress{height:8px;background:#111;border-radius:8px;overflow:hidden;margin:10px 0} .achievement-progress>div{height:100%;background:var(--green)} .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px} #drawCanvas{width:min(100%,520px);height:auto;aspect-ratio:1/1;background:white;border:2px solid #777;border-radius:10px;touch-action:none;display:block;margin:10px auto} .tool-active{outline:2px solid var(--cyan)} #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#30244b;border:1px solid var(--purple);padding:12px 18px;border-radius:12px;z-index:20;max-width:90%;box-shadow:0 8px 30px #0008} .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px} .rank-row{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--border)} .sticker-display{font-size:26px} .status{font-size:.85rem;color:var(--cyan)} #clickerPanel{position:fixed;right:18px;top:42%;transform:translateY(-50%);z-index:30;width:190px;background:rgba(27,27,43,.98);border:1px solid var(--purple);border-radius:16px;padding:14px;box-shadow:0 12px 35px #0009;text-align:center} #clickerButton{width:100%;min-height:76px;font-size:1.35rem;margin:10px 0;touch-action:manipulation} #clickerButton:active{transform:scale(.96)} #clickerPanel .small{line-height:1.4} @media(max-width:760px){#clickerPanel{top:auto;bottom:12px;right:12px;transform:none;width:150px;padding:10px}#clickerButton{min-height:54px;font-size:1.05rem;margin:6px 0}.wrap{padding-bottom:155px}}
 </style>
 </head>
 <body>
@@ -19,6 +19,14 @@
 <div id="lobby" class="panel hidden"><div class="row"><div><h2>Sala <span id="codeDisplay"></span></h2><p id="lobbyInfo" class="muted"></p></div><button id="copyBtn" class="secondary">Copiar código</button></div><h3>Jugadores</h3><div id="lobbyPlayers" class="grid"></div><hr><h3>Tu personaje</h3><div class="row"><div><label>Nombre del personaje</label><input id="charName" maxlength="32" placeholder="Nombre"></div><div><label>Imagen</label><input id="charImage" type="file" accept="image/*"></div><button id="addCardBtn">Guardar personaje</button></div><p id="cardMsg" class="small"></p><div id="hostStart"><button id="startBtn" disabled>Empezar partida</button></div><div id="giftPanel" class="panel hidden"><h3>🎁 Regalar Gastersitos</h3><div class="row"><select id="giftTarget"></select><input id="giftAmount" type="number" min="1" max="10000" value="10"><button id="giftBtn">Enviar regalo</button></div><p id="giftMessage" class="small"></p></div></div>
 <div id="game" class="panel hidden"><div class="row"><h2>Ronda <span id="roundNumber">1</span></h2><h2>⏱ <span id="timer">60</span></h2></div><p>Turno de: <strong id="turnName">—</strong></p><p id="gameMsg" class="muted"></p><div id="gamePlayers" class="grid"></div><div id="guessArea" class="row"><input id="guessInput" placeholder="¿Quién eres?"><button id="guessBtn">Adivinar</button></div><div id="waitingArea" class="panel hidden">Espera tu turno…</div><div id="finishedArea" class="panel hidden"><h2 id="finishTitle">Partida terminada</h2><p id="finishText"></p><div id="finalRanking"></div><button id="newGameBtn" class="hidden">Nueva partida</button><p id="hostWait" class="small"></p></div><textarea id="notes" rows="3" placeholder="Tus notas privadas…"></textarea><button id="clearNotes" class="secondary">Borrar notas</button></div>
 </section>
+<aside id="clickerPanel" class="hidden" aria-label="Minijuego clicker">
+    <strong>🖱️ Clicker</strong>
+    <div class="small muted">¡Haz clic mientras esperas!</div>
+    <button id="clickerButton">💜 CLICK</button>
+    <div class="small">Clics pendientes: <strong id="clickerPending">0</strong></div>
+    <div class="small muted">Cada 100 clics acumulados = 1 Gastersito</div>
+    <p id="clickerMessage" class="small"></p>
+</aside>
 <section id="shopPage" class="panel hidden"><h2>🛍️ Tienda</h2><div class="toolbar"><button class="categoryBtn" data-category="all">Todo</button><button class="categoryBtn secondary" data-category="sounds">Sonidos</button><button class="categoryBtn secondary" data-category="stickers">Pegatinas</button><button class="categoryBtn secondary" data-category="frames">Marcos</button></div><div id="shopGrid" class="grid"></div><p id="shopMessage" class="small"></p></section>
 <section id="inventoryPage" class="panel hidden"><h2>🎒 Inventario</h2><div id="inventoryGrid" class="grid"></div><p id="inventoryMessage" class="small"></p></section>
 <section id="achievementsPage" class="panel hidden"><h2>🏆 Logros</h2><div id="achievementGrid" class="grid"></div></section>
@@ -499,6 +507,7 @@ function playerName(){
 
 socket.on("room:update",data=>{
     room=data;
+    updateClickerUI();
 
     if(room.started||room.finished){
         show("game");
@@ -507,6 +516,13 @@ socket.on("room:update",data=>{
         show("lobby");
         renderLobby();
     }
+});
+
+socket.on("room:closed",message=>{
+    room=null;
+    updateClickerUI();
+    show("home");
+    $("homeMsg").textContent=message||"La sala se ha cerrado.";
 });
 
 $("createBtn").onclick=()=>{
@@ -622,16 +638,15 @@ function renderGiftPanel(){
     const select=$("giftTarget");
     const previous=select.value;
     select.innerHTML=room.players
-        .filter(p=>p.id!==socket.id)
-        .map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`)
+        .map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.id===socket.id?" (TÚ)":""}</option>`)
         .join("");
 
     if([...select.options].some(option=>option.value===previous)){
         select.value=previous;
     }
-    $("giftBtn").disabled=room.players.length<2;
-    if(room.players.length<2){
-        $("giftMessage").textContent="Necesitas al menos otro jugador en la sala.";
+    $("giftBtn").disabled=room.players.length<1;
+    if(room.players.length<1){
+        $("giftMessage").textContent="No hay jugadores en la sala.";
     }
 }
 
@@ -644,7 +659,7 @@ $("giftBtn").onclick=()=>{
     const targetId=$("giftTarget").value;
     const amount=Number($("giftAmount").value);
     if(!targetId){
-        $("giftMessage").textContent="No hay ningún jugador disponible.";
+        $("giftMessage").textContent="Selecciona un jugador, también puedes elegirte a ti mismo.";
         return;
     }
     if(!Number.isSafeInteger(amount)||amount<1||amount>10000){
@@ -663,13 +678,62 @@ $("giftBtn").onclick=()=>{
         $("giftMessage").textContent="¡Has enviado "+result.amount.toLocaleString("es-ES")+
             " Gastersitos a "+result.targetName+"!";
         toast("🎁 Regalo enviado a "+result.targetName+".");
+        if(result.profile){
+            profile=result.profile;
+            profileReady=true;
+            updateProfile();
+        } else {
+            refreshProfile();
+        }
     });
 };
+
+// CLICKER LATERAL: acumula clics localmente y los reclama en pequeños lotes.
+let pendingClickerClicks=0;
+let clickerClaimBusy=false;
+
+function updateClickerUI(){
+    $("clickerPending").textContent=pendingClickerClicks.toLocaleString("es-ES");
+    $("clickerPanel").classList.toggle("hidden",!room);
+}
+
+function flushClickerClicks(){
+    if(!socket.connected||!profileReady||clickerClaimBusy||pendingClickerClicks<=0)return;
+    const amount=Math.min(100,pendingClickerClicks);
+    clickerClaimBusy=true;
+    socket.emit("clicker:claim",{clicks:amount},result=>{
+        clickerClaimBusy=false;
+        if(!result?.ok){
+            $("clickerMessage").textContent=result?.error||"No se pudieron guardar los clics.";
+            return;
+        }
+        pendingClickerClicks=Math.max(0,pendingClickerClicks-amount);
+        if(result.profile){
+            profile=result.profile;
+            profileReady=true;
+            updateProfile();
+            renderAchievements();
+        }
+        $("clickerMessage").textContent=result.reward>0
+            ?"¡+"+result.reward+" Gastersito(s)!"
+            :"¡Clics guardados!";
+        updateClickerUI();
+    });
+}
+
+$("clickerButton").onclick=()=>{
+    if(!room)return;
+    pendingClickerClicks++;
+    updateClickerUI();
+    if(pendingClickerClicks>=20)flushClickerClicks();
+};
+setInterval(flushClickerClicks,2000);
 
 function renderLobby(){
     if(!room)return;
 
     renderGiftPanel();
+    $("cardMsg").textContent="Puedes guardar o reemplazar tu personaje antes de iniciar la partida.";
     $("codeDisplay").textContent=room.code;
 
     $("lobbyPlayers").innerHTML=room.players.map(p=>`
@@ -836,8 +900,10 @@ $("game").insertBefore(soundButton,$("finishedArea"));
 
 // NUEVA PARTIDA
 $("newGameBtn").onclick=()=>{
-    socket.emit("game:start",result=>{
-        if(!result.ok)$("finishText").textContent=result.error;
+    $("newGameBtn").disabled=true;
+    socket.emit("room:newGame",result=>{
+        $("newGameBtn").disabled=false;
+        if(!result?.ok)$("finishText").textContent=result?.error||"No se pudo preparar la nueva partida.";
     });
 };
 
