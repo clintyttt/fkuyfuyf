@@ -987,7 +987,11 @@ io.on("connection",socket=>{
         g.drawings[socket.id]={playerId:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",type:"draw",image,phrase:g.mode==="masterpiece"?"Obra Maestra libre":(g.mode==="ice"?(icePrompt?.text||""):(assigned?.text||""))};
         if(Object.keys(g.drawings).length===room.players.length){
           if(g.mode==="ice") completeIceDrawing(room);
-          else {g.personalAlbums={};room.players.forEach(player=>{const d=g.drawings[player.id];g.personalAlbums[player.id]=d?[{playerName:d.playerName,phrase:d.phrase,image:d.image,authorName:d.authorName}]:[];});g.phase="album";g.revealCount=0;g.deadline=null;finishGartic(room);}
+          else {
+            g.personalAlbums={};
+            room.players.forEach(player=>{const d=g.drawings[player.id],assigned=g.assignments[player.id];g.personalAlbums[player.id]=[{phrase:g.mode==="masterpiece"?"":(assigned?.text||d?.phrase||""),drawings:[{playerName:player.name,image:d?.image||""}]}];});
+            g.phase="album";g.revealCount=0;g.deadline=null;finishGartic(room);
+        }
         } else sendStates(room);
         reply({ok:true});return;
       }
@@ -995,7 +999,7 @@ io.on("connection",socket=>{
     });
 
     socket.on("gartic:selectAlbum",({playerId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="gartic"||!room.gartic||room.gartic.phase!=="album")return reply({ok:false,error:"El álbum aún no está listo."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede seleccionar el álbum."});if(!room.players.some(p=>p.id===playerId))return reply({ok:false,error:"Jugador no válido."});room.gartic.selectedAlbumId=playerId;sendStates(room);reply({ok:true});});
-    socket.on("gartic:reveal",cb=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="gartic"||!room.gartic||room.gartic.phase!=="album")return reply({ok:false,error:"El álbum aún no está listo."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede revelar el álbum."});const id=room.gartic.selectedAlbumId||room.players[0]?.id;room.gartic.revealCounts=room.gartic.revealCounts||{};const count=room.gartic.revealCounts[id]||0;const selectedAlbum=room.gartic.personalAlbums?.[id]||[];const maxReveals=selectedAlbum.length?1+(selectedAlbum[0].drawings?.length||0):0;if(count>=maxReveals)return reply({ok:false,error:"Ya se ha mostrado todo este álbum."});room.gartic.revealCounts[id]=count+1;sendStates(room);reply({ok:true});});
+    socket.on("gartic:reveal",cb=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="gartic"||!room.gartic||room.gartic.phase!=="album")return reply({ok:false,error:"El álbum aún no está listo."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede revelar el álbum."});const id=room.gartic.selectedAlbumId||room.players[0]?.id;room.gartic.revealCounts=room.gartic.revealCounts||{};const count=room.gartic.revealCounts[id]||0;const selectedAlbum=room.gartic.personalAlbums?.[id]||[];const maxReveals=selectedAlbum.length?(selectedAlbum[0].drawings?.length||0)+(selectedAlbum[0].phrase?1:0):0;if(count>=maxReveals)return reply({ok:false,error:"Ya se ha mostrado todo este álbum."});room.gartic.revealCounts[id]=count+1;sendStates(room);reply({ok:true});});
 
     socket.on("gartic:next",cb=>{
         const reply=typeof cb==="function"?cb:()=>{};
@@ -1114,7 +1118,11 @@ setInterval(()=>{
               else finishGartic(room);
             } else if(g.phase==="draw"){
               if(g.mode==="ice") completeIceDrawing(room);
-              else {g.personalAlbums={};room.players.forEach(player=>{const d=g.drawings[player.id]||{playerName:player.name,image:"",phrase:g.mode==="masterpiece"?"Obra Maestra libre":(g.assignments[player.id]?.text||"(Sin frase)"),authorName:g.assignments[player.id]?.playerName||"Jugador"};g.personalAlbums[player.id]=[{playerName:d.playerName,phrase:d.phrase,image:d.image,authorName:d.authorName}];});g.revealCount=0;finishGartic(room);}
+              else {
+                g.personalAlbums={};
+                room.players.forEach(player=>{const d=g.drawings[player.id],assigned=g.assignments[player.id];g.personalAlbums[player.id]=[{phrase:g.mode==="masterpiece"?"":(assigned?.text||"(Sin frase)"),drawings:[{playerName:player.name,image:d?.image||""}]}];});
+                g.revealCount=0;finishGartic(room);
+            }
             }
         } else if(room.started&&room.mode!=="gartic"&&room.deadline&&Date.now()>=room.deadline) {
             finishTurn(room,"¡Se acabó el minuto! Turno siguiente.");
