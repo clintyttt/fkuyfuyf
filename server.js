@@ -324,6 +324,26 @@ function completeIceDrawing(room) {
 
 function advanceEscribillo(room){const e=room.escribillo;if(!e)return;e.drawerIndex++;if(e.drawerIndex>=room.players.length){e.drawerIndex=0;e.round++;}if(e.round>e.totalRounds){room.started=false;room.finished=true;e.phase="podium";e.deadline=null;room.lastMessage="🏆 ¡Podio final de Escribillo!";sendStates(room);return;}e.drawerId=room.players[e.drawerIndex].id;e.options=shuffle([...e.words]).slice(0,5);e.word="";e.drawing="";e.guessed=[];e.votes={};e.hints=[];e.bonusAwarded=false;e.phase="choose";e.deadline=null;room.round=e.round;room.lastMessage=`Ronda ${e.round}/${e.totalRounds}: ${room.players[e.drawerIndex].name} elige una palabra.`;}
 
+function buildNormalGarticAlbums(room) {
+    const g=room.gartic;
+    if(!g)return;
+    g.personalAlbums={};
+    const prompts=g.prompts||[];
+    for(const prompt of prompts) {
+        g.personalAlbums[prompt.playerId]=[{phrase:prompt.text,authorName:prompt.playerName||room.players.find(p=>p.id===prompt.playerId)?.name||"Jugador",drawings:[]}];
+    }
+    // Assign each player the next player's phrase so every original phrase
+    // receives one drawing and therefore every player gets an album.
+    room.players.forEach((player,index)=>{
+        if(room.players.length<2)return;
+        const prompt=prompts.find(p=>p.playerId===room.players[(index+1)%room.players.length].id);
+        if(!prompt)return;
+        const drawing=g.drawings?.[player.id];
+        const album=g.personalAlbums[prompt.playerId];
+        if(album)album[0].drawings.push({playerName:player.name,image:drawing?.image||""});
+    });
+}
+
 function finishGartic(room) {
     const g=room.gartic;
     if(!g)return;
@@ -1017,7 +1037,7 @@ io.on("connection",socket=>{
           if(g.mode==="ice"){g.iceIndex=0;g.personalAlbums={};beginIceDrawing(room);}
           else{
             g.assignments={};g.drawings={};
-            room.players.forEach(player=>{const choices=g.prompts.filter(p=>p.playerId!==player.id);if(choices.length)g.assignments[player.id]=choices[Math.floor(Math.random()*choices.length)];});
+            room.players.forEach((player,index)=>{const target=room.players[(index+1)%room.players.length];const prompt=g.prompts.find(p=>p.playerId===target.id);if(prompt)g.assignments[player.id]=prompt;});
             g.phase="draw";g.deadline=Date.now()+g.drawSeconds*1000;g.lastMessage="¡Todos dibujan simultáneamente!";
           }
         }
@@ -1032,9 +1052,10 @@ io.on("connection",socket=>{
         if(Object.keys(g.drawings).length===room.players.length){
           if(g.mode==="ice") completeIceDrawing(room);
           else {
-            g.personalAlbums={};
-            room.players.forEach(player=>{g.personalAlbums[player.id]=[];});
-            room.players.forEach(player=>{const d=g.drawings[player.id],assigned=g.assignments[player.id];if(g.mode==="masterpiece"){g.personalAlbums[player.id]=[{phrase:"",drawings:[{playerName:player.name,image:d?.image||""}]}];return;}if(assigned){let album=g.personalAlbums[assigned.playerId];if(!album){album=[{phrase:assigned.text,authorName:assigned.playerName,drawings:[]}];g.personalAlbums[assigned.playerId]=album;}album[0].drawings.push({playerName:player.name,image:d?.image||""});}});
+            if(g.mode==="masterpiece"){
+              g.personalAlbums={};
+              room.players.forEach(player=>{const d=g.drawings[player.id];g.personalAlbums[player.id]=[{phrase:"",drawings:[{playerName:player.name,image:d?.image||""}]}];});
+            }else buildNormalGarticAlbums(room);
             g.phase="album";g.revealCount=0;g.deadline=null;finishGartic(room);
         }
         } else sendStates(room);
@@ -1165,8 +1186,10 @@ setInterval(()=>{
             } else if(g.phase==="draw"){
               if(g.mode==="ice") completeIceDrawing(room);
               else {
-                g.personalAlbums={};
-                room.players.forEach(player=>{const d=g.drawings[player.id],assigned=g.assignments[player.id];g.personalAlbums[player.id]=[{phrase:g.mode==="masterpiece"?"":(assigned?.text||"(Sin frase)"),drawings:[{playerName:player.name,image:d?.image||""}]}];});
+                if(g.mode==="masterpiece"){
+                  g.personalAlbums={};
+                  room.players.forEach(player=>{const d=g.drawings[player.id];g.personalAlbums[player.id]=[{phrase:"",drawings:[{playerName:player.name,image:d?.image||""}]}];});
+                }else buildNormalGarticAlbums(room);
                 g.revealCount=0;finishGartic(room);
             }
             }
