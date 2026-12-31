@@ -265,10 +265,14 @@ function startTimer(room) {
 function garticViewFor(room,viewerId) {
  const g=room.gartic;if(!g)return null;
  const assigned=g.assignments?.[viewerId];
+ const isHost=room.hostId===viewerId;
+ const selectedId=g.selectedAlbumId||room.players[0]?.id||viewerId;
+ const album=g.phase==="album"?(g.personalAlbums?.[selectedId]||[]):[];
+ const albumList=isHost?room.players.map(p=>({id:p.id,name:p.name})):[];
  return {phase:g.phase,mode:g.mode,currentPhrase:g.phase==="draw"?(assigned?.text||""):"",
  mySubmitted:!!g.drawings?.[viewerId],submittedCount:Object.keys(g.drawings||{}).length,
  playerCount:room.players.length,iceIndex:g.iceIndex||0,prompts:g.prompts||[],
- album:g.phase==="album"?(g.personalAlbums?.[viewerId]||[]):[],revealCount:g.revealCount||0,deadline:g.deadline||null,lastMessage:g.lastMessage||""};
+ album,albumList,selectedAlbumId:selectedId,revealCount:g.revealCounts?.[selectedId]||0,deadline:g.deadline||null,lastMessage:g.lastMessage||""};
 }
 
 function finishGartic(room) {
@@ -276,6 +280,8 @@ function finishGartic(room) {
     if(!g)return;
     if(g.mode==="ice"&&!Object.keys(g.personalAlbums||{}).length){g.personalAlbums={};for(const player of room.players){const own=(g.prompts||[]).find(item=>item.playerId===player.id);g.personalAlbums[player.id]=own?[{playerName:player.name,phrase:own.text,image:"",authorName:player.name}]:[];}}
     g.phase="album";
+    g.selectedAlbumId=room.players[0]?.id||null;
+    g.revealCounts=g.revealCounts||{};
     g.deadline=null;
     g.lastMessage="¡El álbum está listo! El anfitrión irá revelando cada parte.";
     room.started=false;
@@ -887,7 +893,7 @@ io.on("connection",socket=>{
             if(room.players.length<2)return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
             room.started=true;room.finished=false;room.round=1;
             const mode=room.garticMode||"normal";
-            const drawSeconds=mode==="masterpiece"?Math.max(600,room.garticDrawSeconds||600):(room.garticDrawSeconds||60);room.gartic={mode,phase:mode==="masterpiece"?"draw":"prompts",prompts:[],assignments:{},drawings:{},personalAlbums:{},revealCount:0,album:[],iceIndex:0,writeSeconds:room.garticWriteSeconds||120,drawSeconds,deadline:Date.now()+(mode==="masterpiece"?drawSeconds:(room.garticWriteSeconds||120))*1000,lastMessage:mode==="ice"?"Cada jugador escribe una frase para compartir con todos.":mode==="masterpiece"?"🏆 Obra Maestra: cada jugador tiene mucho tiempo para crear un único dibujo libre.":"Todos escriben una frase y después dibujan simultáneamente una frase ajena."};
+            const drawSeconds=mode==="masterpiece"?Math.max(600,room.garticDrawSeconds||600):(room.garticDrawSeconds||60);room.gartic={mode,phase:mode==="masterpiece"?"draw":"prompts",prompts:[],assignments:{},drawings:{},personalAlbums:{},revealCounts:{},selectedAlbumId:null,revealCount:0,album:[],iceIndex:0,writeSeconds:room.garticWriteSeconds||120,drawSeconds,deadline:Date.now()+(mode==="masterpiece"?drawSeconds:(room.garticWriteSeconds||120))*1000,lastMessage:mode==="ice"?"Cada jugador escribe una frase para compartir con todos.":mode==="masterpiece"?"🏆 Obra Maestra: cada jugador tiene mucho tiempo para crear un único dibujo libre.":"Todos escriben una frase y después dibujan simultáneamente una frase ajena."};
             room.lastMessage=room.gartic.lastMessage;
             cb({ok:true});sendStates(room);return;
         }
@@ -944,7 +950,8 @@ io.on("connection",socket=>{
       reply({ok:false,error:"Esta fase ya ha terminado."});
     });
 
-    socket.on("gartic:reveal",cb=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="gartic"||!room.gartic||room.gartic.phase!=="album")return reply({ok:false,error:"El álbum aún no está listo."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede revelar el álbum."});if((room.gartic.revealCount||0)>=2)return reply({ok:false,error:"Ya se ha mostrado todo el álbum."});room.gartic.revealCount=(room.gartic.revealCount||0)+1;sendStates(room);reply({ok:true});});
+    socket.on("gartic:selectAlbum",({playerId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="gartic"||!room.gartic||room.gartic.phase!=="album")return reply({ok:false,error:"El álbum aún no está listo."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede seleccionar el álbum."});if(!room.players.some(p=>p.id===playerId))return reply({ok:false,error:"Jugador no válido."});room.gartic.selectedAlbumId=playerId;sendStates(room);reply({ok:true});});
+    socket.on("gartic:reveal",cb=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="gartic"||!room.gartic||room.gartic.phase!=="album")return reply({ok:false,error:"El álbum aún no está listo."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede revelar el álbum."});const id=room.gartic.selectedAlbumId||room.players[0]?.id;room.gartic.revealCounts=room.gartic.revealCounts||{};const count=room.gartic.revealCounts[id]||0;if(count>=2)return reply({ok:false,error:"Ya se ha mostrado todo este álbum."});room.gartic.revealCounts[id]=count+1;sendStates(room);reply({ok:true});});
 
     socket.on("gartic:next",cb=>{
         const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
