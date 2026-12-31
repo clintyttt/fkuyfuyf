@@ -22,7 +22,7 @@
 <h2>📝 Escribillo</h2><div class="row"><h3 id="escribilloRound">Ronda 1</h3><h2 class="gartic-countdown" id="escribilloCountdown"></h2></div>
 <p id="escribilloStatus" class="muted"></p>
 <div id="escribilloChoose" class="hidden"><h3>Elige una palabra para dibujar</h3><p>Los demás tendrán que adivinarla.</p><div id="escribilloOptions" class="toolbar"></div></div>
-<div id="escribilloDraw" class="hidden"><h3>Dibuja la palabra elegida</h3><p class="badge">Tu palabra: <strong id="escribilloSecretWord"></strong></p><div class="toolbar"><button id="ePencil" class="tool-active">✏️ Lápiz</button><button id="eFill" class="secondary">🪣 Cubo</button><button id="eEraser" class="secondary">🧽 Goma</button><button id="eUndo" class="secondary">↶ Undo</button><button id="eClear" class="secondary">🗑️ Limpiar papel</button></div><div class="row"><label>Color<input id="eColor" type="color" value="#222222"></label><label>Tamaño <span id="eSizeValue">6 px</span><input id="eSize" type="range" min="1" max="45" value="6"></label><label>Opacidad <span id="eOpacityValue">100%</span><input id="eOpacity" type="range" min="5" max="100" value="100"></label></div><canvas id="escribilloCanvas" width="700" height="420"></canvas><button id="escribilloSendDrawing">Enviar dibujo</button></div>
+<div id="escribilloDraw" class="hidden"><h3>Dibuja la palabra elegida</h3><p class="badge">Tu palabra: <strong id="escribilloSecretWord"></strong></p><div class="toolbar"><button id="ePencil" class="tool-active">✏️ Lápiz</button><button id="eFill" class="secondary">🪣 Cubo</button><button id="eEraser" class="secondary">🧽 Goma</button><button id="eUndo" class="secondary">↶ Deshacer</button><button id="eClear" class="secondary">🗑️ Limpiar papel</button></div><div class="row"><label>Color<input id="eColor" type="color" value="#222222"></label><label>Tamaño <span id="eSizeValue">6 px</span><input id="eSize" type="range" min="1" max="45" value="6"></label><label>Opacidad <span id="eOpacityValue">100%</span><input id="eOpacity" type="range" min="5" max="100" value="100"></label></div><canvas id="escribilloCanvas" width="700" height="420"></canvas><button id="escribilloSendDrawing">Enviar dibujo</button></div>
 <div id="escribilloObserve" class="hidden"><h3>¿Qué está dibujando?</h3><p class="small">Pista: <strong id="escribilloMask">_ _ _</strong></p><canvas id="escribilloObserveCanvas" width="700" height="420" style="width:min(100%,700px);height:auto;aspect-ratio:5/3;background:white;border:2px solid #777;border-radius:12px;display:block;margin:12px auto"></canvas><div id="escribilloGuessArea"><input id="escribilloGuessInput" maxlength="80" placeholder="Escribe la palabra..."><button id="escribilloGuessBtn">Adivinar</button></div><p id="escribilloGuessStatus" class="small"></p></div>
 <div id="escribilloVote" class="hidden"><h3>¿Qué te ha parecido el dibujo?</h3><button id="escribilloLike">👍 Like (+5)</button> <button id="escribilloDislike" class="secondary">👎 Dislike (-5)</button><p id="escribilloVoteStatus" class="small"></p></div>
 <div id="escribilloPodium" class="hidden"><h2>🏆 Podio de Escribillo</h2><div id="escribilloRanking"></div><button id="escribilloNewGame" class="hidden">Nueva partida</button></div>
@@ -975,7 +975,12 @@ function syncEscribilloCanvas(){if(room?.escribillo?.isDrawer&&room.escribillo.p
 function eStyle(){return {color:eTool==="eraser"?"#ffffff":$("eColor").value,size:Number($("eSize").value),opacity:Number($("eOpacity").value)/100};}
 function eDrawLine(a,b,style,ctx=eCtx){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=style.color;ctx.globalAlpha=style.opacity;ctx.lineWidth=style.size;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();ctx.globalAlpha=1;}
 eCanvas.addEventListener("pointerdown",ev=>{if(!room?.escribillo?.isDrawer||room.escribillo.phase!=="draw")return;eLast=ePoint(ev);if(eTool==="fill"){eFloodFill(Math.max(0,Math.min(699,Math.floor(eLast.x))),Math.max(0,Math.min(419,Math.floor(eLast.y))));return;}eDrawing=true;eSaveUndo();eCanvas.setPointerCapture(ev.pointerId);const st=eStyle();eDrawLine(eLast,{x:eLast.x+.1,y:eLast.y+.1},st);socket.emit("escribillo:stroke",{from:eLast,to:{x:eLast.x+.1,y:eLast.y+.1},style:st});});
-eCanvas.addEventListener("pointermove",ev=>{if(!eDrawing)return;const q=ePoint(ev),st=eStyle();eDrawLine(eLast,q,st);socket.emit("escribillo:stroke",{from:eLast,to:q,style:st});eLast=q;});
+eCanvas.addEventListener("pointermove",ev=>{
+    if(!eDrawing)return;
+    const samples=typeof ev.getCoalescedEvents==="function"?ev.getCoalescedEvents():[ev];
+    const st=eStyle();
+    for(const sample of samples){const q=ePoint(sample);eDrawLine(eLast,q,st);socket.emit("escribillo:stroke",{from:eLast,to:q,style:st});eLast=q;}
+});
 function stopEscribilloDraw(){if(eDrawing){eDrawing=false;eLast=null;syncEscribilloCanvas();}}eCanvas.addEventListener("pointerup",stopEscribilloDraw);eCanvas.addEventListener("pointercancel",stopEscribilloDraw);
 function eSelectTool(tool){eTool=tool;["ePencil","eFill","eEraser"].forEach(id=>$(id).className=(id===(tool==="pencil"?"ePencil":tool==="fill"?"eFill":"eEraser")?"tool-active":"secondary"));}
 $("ePencil").onclick=()=>eSelectTool("pencil");$("eEraser").onclick=()=>eSelectTool("eraser");$("eFill").onclick=()=>eSelectTool("fill");
@@ -983,8 +988,30 @@ function eFloodFill(x,y){eSaveUndo();const img=eCtx.getImageData(0,0,700,420),d=
 $("eUndo").onclick=()=>{const prev=eUndoStack.pop();if(prev){eCtx.putImageData(prev,0,0);syncEscribilloCanvas();}};$("eClear").onclick=()=>{eSaveUndo();eCtx.fillStyle="#fff";eCtx.fillRect(0,0,700,420);syncEscribilloCanvas();};
 $("eSize").oninput=()=>$("eSizeValue").textContent=$("eSize").value+" px";$("eOpacity").oninput=()=>$("eOpacityValue").textContent=$("eOpacity").value+"%";
 clearEscribilloCanvas();eObserveCtx.fillStyle="#fff";eObserveCtx.fillRect(0,0,700,420);
-socket.on("escribillo:stroke",data=>{if(!data||room?.escribillo?.isDrawer)return;eDrawLine(data.from,data.to,data.style,eObserveCtx);});
-socket.on("escribillo:canvasSync",data=>{if(!data?.image||room?.escribillo?.isDrawer)return;const im=new Image();im.onload=()=>{eObserveCtx.clearRect(0,0,700,420);eObserveCtx.drawImage(im,0,0,700,420);};im.src=data.image;});
+// Dibujo remoto en tiempo real: agrupa los trazos recibidos por frame para
+// que el observador los pinte con fluidez sin esperar al envío de la imagen final.
+let eIncomingStrokes=[];let eIncomingFrame=0;let eRemoteStrokeVersion=0;
+socket.on("escribillo:stroke",data=>{
+    if(!data||room?.escribillo?.isDrawer)return;
+    eRemoteStrokeVersion++;
+    eIncomingStrokes.push(data);
+    if(!eIncomingFrame)eIncomingFrame=requestAnimationFrame(()=>{
+        const batch=eIncomingStrokes;eIncomingStrokes=[];eIncomingFrame=0;
+        for(const stroke of batch)eDrawLine(stroke.from,stroke.to,stroke.style,eObserveCtx);
+    });
+});
+socket.on("escribillo:canvasSync",data=>{
+    if(!data?.image||room?.escribillo?.isDrawer)return;
+    // No aplicar una captura antigua encima de trazos más recientes.
+    const versionAtReceipt=eRemoteStrokeVersion;
+    const im=new Image();
+    im.onload=()=>{
+        if(versionAtReceipt!==eRemoteStrokeVersion)return;
+        eObserveCtx.clearRect(0,0,700,420);
+        eObserveCtx.drawImage(im,0,0,700,420);
+    };
+    im.src=data.image;
+});
 
 function saveGarticUndo(){try{gUndoStack.push(gctx.getImageData(0,0,gCanvas.width,gCanvas.height));if(gUndoStack.length>35)gUndoStack.shift();}catch(e){}}
 function clearGarticCanvas(){saveGarticUndo();gctx.fillStyle="#ffffff";gctx.fillRect(0,0,gCanvas.width,gCanvas.height);}
