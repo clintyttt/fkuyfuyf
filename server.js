@@ -384,11 +384,12 @@ io.on("connection",socket=>{
     });
 
     socket.on("clicker:claim",({clicks},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
         const profile = getProfile(socket.data.profileId);
-        if (!profile) return cb({ok:false,error:"Perfil no disponible."});
+        if (!profile) return reply({ok:false,error:"Perfil no disponible."});
 
         const amount = Math.max(0, Math.min(100, Math.floor(Number(clicks)||0)));
-        if (!amount) return cb({ok:false,error:"No hay clics para reclamar."});
+        if (!amount) return reply({ok:false,error:"No hay clics para reclamar."});
 
         const now = Date.now();
         const state = socket.data.clickerState || {window:now, clicks:0};
@@ -399,7 +400,7 @@ io.on("connection",socket=>{
         }
 
         if (state.clicks + amount > 600) {
-            return cb({ok:false,error:"Espera un poco antes de reclamar más clics."});
+            return reply({ok:false,error:"Espera un poco antes de reclamar más clics."});
         }
 
         state.clicks += amount;
@@ -415,7 +416,7 @@ io.on("connection",socket=>{
         const unlocked = checkAchievements(profile);
         saveDatabase();
 
-        cb({ok:true,profile:profilePayload(profile),reward});
+        reply({ok:true,profile:profilePayload(profile),reward});
 
         if (unlocked.length) socket.emit("achievements:unlocked", {
             achievements:unlocked,
@@ -533,7 +534,8 @@ io.on("connection",socket=>{
         reply({
             ok:true,
             amount:coins,
-            targetName:target.name
+            targetName:target.id===socket.id?"ti mismo":target.name,
+            profile:target.id===socket.id?profilePayload(profile):undefined
         });
     });
 
@@ -642,9 +644,6 @@ io.on("connection",socket=>{
         if(!room||room.started)
             return cb({ok:false,error:"No puedes cambiar ahora."});
 
-        if(room.cards[socket.id])
-            return cb({ok:false,error:"Ya has subido tu personaje."});
-
         if(!name||!String(name).trim()||!image||image.length>4e6)
             return cb({ok:false,error:"Imagen o nombre no válidos."});
 
@@ -669,7 +668,35 @@ io.on("connection",socket=>{
         sendStates(room);
         cb({ok:true});
     });
-        socket.on("game:start",cb=>{
+        socket.on("room:newGame",cb=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room);
+
+        if(!room)return reply({ok:false,error:"Sala no encontrada."});
+        if(room.hostId!==socket.id)
+            return reply({ok:false,error:"Solo el anfitrión puede preparar una nueva partida."});
+        if(!room.finished)
+            return reply({ok:false,error:"La partida todavía no ha terminado."});
+
+        room.started=false;
+        room.finished=false;
+        room.winner=null;
+        room.turnIndex=0;
+        room.deadline=null;
+        room.guessed=[];
+        room.roundDone=[];
+        room.rankings=[];
+        room.rewards={};
+        room.round=0;
+        room.assignments={};
+        room.cards={};
+        room.lastMessage="¡Nueva partida! Todos deben elegir un personaje nuevo.";
+
+        reply({ok:true});
+        sendStates(room);
+    });
+
+    socket.on("game:start",cb=>{
         const room=rooms.get(socket.data.room);
 
         if(!room)return cb({ok:false,error:"Sala no encontrada."});
@@ -679,6 +706,8 @@ io.on("connection",socket=>{
 
         if(room.started)
             return cb({ok:false,error:"La partida ya está en marcha."});
+        if(room.finished)
+            return cb({ok:false,error:"El anfitrión debe preparar una nueva partida primero."});
 
         if(room.players.length<2)
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
