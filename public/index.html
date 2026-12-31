@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
 <title>¿Quién es quién?</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(circle at top,#202d55,#090e1c 75%);color:white;font-family:Arial,sans-serif}
@@ -46,21 +45,30 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .nav button{flex:1;min-width:110px}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.shop-item{background:#0c1428;border:1px solid #354466;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:9px}
+.shop-item,.achievement{background:#0c1428;border:1px solid #354466;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:9px}
 .shop-icon{font-size:38px;text-align:center;padding:12px}
-.shop-item h3{margin:0;color:#e0d4ff}
+.shop-item h3,.achievement h3{margin:0;color:#e0d4ff}
 .shop-price{color:#f5d76e;font-weight:bold}
 .shop-item button{width:100%}
 .equipped{border-color:#65e8a5}
 .frame-gold{border-color:#f5d76e;box-shadow:0 0 12px #f5d76e}
 .frame-purple{border-color:#c084fc;box-shadow:0 0 12px #c084fc}
 .frame-cyan{border-color:#67e8f9;box-shadow:0 0 12px #67e8f9}
+.frame-red{border-color:#ef4444;box-shadow:0 0 12px #ef4444}
+.frame-rainbow{border:3px solid #d946ef;box-shadow:0 0 12px #67e8f9}
+.frame-dark{border-color:#64748b;box-shadow:0 0 12px #64748b}
+.frame-emerald{border-color:#34d399;box-shadow:0 0 12px #34d399}
+.frame-gaster{border-color:#e879f9;box-shadow:0 0 15px #e879f9}
 .sticker-display{font-size:22px;min-height:26px}
 .rank-row{display:flex;justify-content:space-between;gap:10px;padding:10px;background:#0c1428;border-radius:9px;margin:6px 0}
-.rank-row:first-child{border:1px solid #f5d76e}
 .badge{color:#f5d76e;font-weight:bold}
-#game .player.guessed{opacity:.65}
-#game .player.guessed:after{content:"✓ ADIVINADO";display:block;color:#65e8a5;font-size:12px;margin-top:8px}
+.achievement.unlocked{border-color:#65e8a5}
+.achievement.locked{opacity:.72}
+.achievement-icon{font-size:38px}
+.achievement-progress{height:8px;border-radius:8px;background:#263451;overflow:hidden}
+.achievement-progress div{height:100%;background:#a78bfa}
+.tool-active{outline:2px solid #67e8f9;background:#4d3b9c}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;background:#202d4d;border:1px solid #a78bfa;border-radius:12px;padding:14px 18px;max-width:90%;text-align:center;box-shadow:0 8px 30px #0008}
 @media(max-width:600px){
  header{padding:18px 10px}
  main{width:calc(100% - 14px)}
@@ -77,8 +85,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 }
 </style>
 </head>
-
 <body>
+
 <header>
 <h1>🕵️ ¿QUIÉN ES QUIÉN?</h1>
 <p>¡Descubre qué personaje te ha tocado!</p>
@@ -86,7 +94,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <main>
 
-<!-- PERFIL -->
 <section class="panel">
 <div class="topline">
 <div>
@@ -98,30 +105,25 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <strong id="totalGames">0</strong>
 </div>
 </div>
-<div id="profileCosmetics" class="muted small" style="margin-top:12px">
-Cargando perfil...
-</div>
+<div id="profileCosmetics" class="muted small" style="margin-top:12px"></div>
 </section>
 
-<!-- NAVEGACIÓN -->
 <div class="nav">
 <button id="navGame">🎮 Jugar</button>
 <button id="navShop" class="secondary">🛍️ Pase de batalla</button>
 <button id="navInventory" class="secondary">🎒 Inventario</button>
+<button id="navAchievements" class="secondary">🏆 Logros</button>
 </div>
 
-<!-- JUEGO -->
 <div id="gamePage">
 
 <section id="home" class="panel">
 <h2>Entrar a una partida</h2>
 <label>Tu nombre</label>
 <input id="playerName" maxlength="20" placeholder="Tu nombre">
-
 <div class="row" style="margin-top:12px">
 <button id="createBtn">Crear sala</button>
 </div>
-
 <div class="row" style="margin-top:12px">
 <div class="grow">
 <input id="roomCode" maxlength="5" placeholder="Código de sala">
@@ -146,15 +148,22 @@ Cargando perfil...
 <hr style="border-color:#354466;margin:22px 0">
 
 <h2>🎨 Dibuja tu avatar</h2>
-<p class="muted small">Este dibujo representa a tu jugador.</p>
+<p class="muted small">Dibuja tu avatar. Usa el cubo para rellenar zonas cerradas y UNDO para deshacer.</p>
+
 <canvas id="drawCanvas" width="360" height="360"></canvas>
+
+<div class="tools">
+<button id="pencilTool" class="tool-active">✏️ Lápiz</button>
+<button id="bucketTool" class="secondary">🪣 Cubo</button>
+<button id="undoBtn" class="secondary">↶ UNDO</button>
+<button id="clearCanvas" class="secondary">Limpiar</button>
+</div>
 
 <div class="tools">
 <label>Color</label>
 <input id="brushColor" type="color" value="#242b49">
 <label>Grosor</label>
 <input id="brushSize" type="range" min="2" max="30" value="8">
-<button id="clearCanvas" class="secondary">Limpiar</button>
 </div>
 
 <button id="saveAvatar">Guardar avatar</button>
@@ -163,10 +172,10 @@ Cargando perfil...
 <hr style="border-color:#354466;margin:22px 0">
 
 <h2>🖼️ Personaje para otro jugador</h2>
-<p class="muted small">Sube una imagen y su nombre. Se asignará aleatoriamente.</p>
+<p class="muted small">Sube una imagen y su nombre. Se asignará aleatoriamente al empezar la partida.</p>
 
 <label>Nombre del personaje</label>
-<input id="charName" maxlength="32" placeholder="Ej. El fantasma">
+<input id="charName" maxlength="32" placeholder="Ej. Gaster">
 
 <label style="display:block;margin-top:10px">Imagen</label>
 <input id="charImage" type="file" accept="image/*">
@@ -197,7 +206,7 @@ Cargando perfil...
 <div id="gameMsg" class="status"></div>
 
 <h2>👥 Jugadores</h2>
-<p class="muted small">Tu personaje secreto no es visible para ti.</p>
+<p class="muted small">Los personajes no cambian durante la partida.</p>
 <div id="gamePlayers" class="players"></div>
 
 <section id="guessArea" class="panel hidden">
@@ -205,7 +214,7 @@ Cargando perfil...
 <p>Escribe el nombre del personaje que crees que te han asignado.</p>
 <input id="guessInput" maxlength="32" placeholder="¿Quién eres?">
 <button id="guessBtn" style="width:100%;margin-top:10px">COMPROBAR RESPUESTA</button>
-<p class="muted small">Si fallas, pierdes el turno. ¡Cuidado con el tiempo!</p>
+<p class="muted small">Si fallas, pierdes el turno.</p>
 </section>
 
 <div id="waitingArea" class="status hidden">
@@ -231,637 +240,725 @@ Espera tu turno. Puedes observar los personajes de los demás.
 </section>
 </div>
 
-<!-- BOTIGA -->
 <section id="shopPage" class="hidden">
 <div class="panel">
 <h2>🛍️ PASE DE BATALLA</h2>
-<p class="muted">Utiliza tus Gastersitos para desbloquear contenido exclusivo.</p>
+<p class="muted">Desbloquea sonidos, stickers y decoraciones.</p>
 <div class="currency">💜 <strong id="shopBalance">0</strong> Gastersitos</div>
-
 <div class="nav">
 <button class="categoryBtn" data-category="all">Todo</button>
 <button class="categoryBtn secondary" data-category="sounds">🔊 Sounds</button>
 <button class="categoryBtn secondary" data-category="stickers">⭐ Stickers</button>
 <button class="categoryBtn secondary" data-category="frames">🖼️ Frames</button>
 </div>
-
 <div id="shopGrid" class="shop-grid"></div>
 <p id="shopMessage" class="muted small"></p>
 </div>
 </section>
 
-<!-- INVENTARI -->
 <section id="inventoryPage" class="hidden">
 <div class="panel">
 <h2>🎒 Mi inventario</h2>
-<p class="muted">Todos los objetos que has desbloqueado.</p>
+<p class="muted">Tus objetos desbloqueados.</p>
 <div id="inventoryGrid" class="shop-grid"></div>
 <p id="inventoryMessage" class="muted small"></p>
 </div>
 </section>
 
+<section id="achievementsPage" class="hidden">
+<div class="panel">
+<h2>🏆 ACHIEVEMENTS</h2>
+<p class="muted">Completa desafíos para conseguir Gastersitos exclusivos.</p>
+<div class="currency">💜 <strong id="achievementCoins">0</strong> Gastersitos</div>
+<div id="achievementGrid" class="shop-grid" style="margin-top:15px"></div>
+</div>
+</section>
+
 </main>
+
+<div id="toast" class="hidden"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const socket = io();
-const $ = id => document.getElementById(id);
+const socket=io();
+const $=id=>document.getElementById(id);
 
-let room = null;
-let myId = null;
-let timerLoop = null;
-let drawing = false;
-let lastPoint = null;
-let profile = null;
-let currentCategory = "all";
-let profileReady = false;
+let room=null;
+let timerLoop=null;
+let profile=null;
+let profileReady=false;
+let currentCategory="all";
+let drawing=false;
+let lastPoint=null;
+let tool="pencil";
+let undoStack=[];
+let toastTimeout=null;
 
-// IDENTIFICADOR PERSISTENTE DEL JUGADOR
-let profileId = localStorage.getItem("quienquien_profile_id");
-
-if (!profileId) {
-    profileId = crypto.randomUUID();
-    localStorage.setItem("quienquien_profile_id", profileId);
+let profileId=localStorage.getItem("quienquien_profile_id");
+if(!profileId){
+    profileId=crypto.randomUUID();
+    localStorage.setItem("quienquien_profile_id",profileId);
 }
 
-// CATÁLOGO Y PERFIL
-function loadProfile() {
-    socket.emit("profile:get", { profileId }, result => {
-        if (!result.ok) {
-            $("homeMsg").textContent = result.error;
-            return;
-        }
-
-        profile = result.profile;
-        profileReady = true;
-
-        updateProfile();
-        renderShop();
-        renderInventory();
-    });
-}
-
-function updateProfile() {
-    if (!profile) return;
-
-    $("coinBalance").textContent = profile.coins;
-    $("shopBalance").textContent = profile.coins;
-    $("totalGames").textContent = profile.totalGames;
-
-    const equipped = profile.equipped;
-    const catalog = profile.catalog;
-
-    const names = [
-        ["sound", "Sonido"],
-        ["frame", "Marco"],
-        ["sticker", "Sticker"]
-    ];
-
-    $("profileCosmetics").innerHTML = names.map(([slot, label]) => {
-        const item = catalog.find(i => i.id === equipped[slot]);
-
-        return label + ": " + (item ? esc(item.name) : "Ninguno");
-    }).join(" · ");
-}
-
-function esc(value) {
-    return String(value).replace(/[&<>"']/g, c => ({
-        "&":"&amp;",
-        "<":"&lt;",
-        ">":"&gt;",
-        '"':"&quot;",
-        "'":"&#39;"
+function esc(value){
+    return String(value).replace(/[&<>"']/g,c=>({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     }[c]));
 }
 
-function refreshProfile(callback) {
-    socket.emit("profile:get", { profileId }, result => {
-        if (!result.ok) return;
+function toast(message){
+    $("toast").textContent=message;
+    $("toast").classList.remove("hidden");
+    clearTimeout(toastTimeout);
+    toastTimeout=setTimeout(()=>$("toast").classList.add("hidden"),4000);
+}
 
-        profile = result.profile;
+function loadProfile(){
+    socket.emit("profile:get",{profileId},result=>{
+        if(!result.ok){
+            $("homeMsg").textContent=result.error;
+            return;
+        }
+        profile=result.profile;
+        profileReady=true;
         updateProfile();
         renderShop();
         renderInventory();
-
-        if (callback) callback();
+        renderAchievements();
     });
 }
 
-socket.on("connect", () => {
-    myId = socket.id;
+function updateProfile(){
+    if(!profile)return;
+    $("coinBalance").textContent=profile.coins;
+    $("shopBalance").textContent=profile.coins;
+    $("achievementCoins").textContent=profile.coins;
+    $("totalGames").textContent=profile.totalGames;
+
+    const e=profile.equipped;
+    const find=id=>profile.catalog.find(i=>i.id===id);
+    $("profileCosmetics").textContent=[
+        "Sonido: "+(find(e.sound)?.name||"Ninguno"),
+        "Marco: "+(find(e.frame)?.name||"Ninguno"),
+        "Sticker: "+(find(e.sticker)?.name||"Ninguno"),
+        "Personajes adivinados: "+profile.totalGuesses
+    ].join(" · ");
+}
+
+function refreshProfile(){
+    socket.emit("profile:get",{profileId},result=>{
+        if(!result.ok)return;
+        profile=result.profile;
+        updateProfile();
+        renderShop();
+        renderInventory();
+        renderAchievements();
+    });
+}
+
+socket.on("connect",()=>{
     loadProfile();
 });
 
-// NAVEGACIÓN
-function navigate(page) {
-    $("gamePage").classList.toggle("hidden", page !== "game");
-    $("shopPage").classList.toggle("hidden", page !== "shop");
-    $("inventoryPage").classList.toggle("hidden", page !== "inventory");
+socket.on("achievement:unlocked",data=>{
+    profileReady=true;
+    refreshProfile();
+    toast("🏆 ¡LOGRO DESBLOQUEADO: "+data.achievement.name+"! +"+data.achievement.reward+" Gastersitos");
+});
 
-    $("navGame").className = page === "game" ? "" : "secondary";
-    $("navShop").className = page === "shop" ? "" : "secondary";
-    $("navInventory").className = page === "inventory" ? "" : "secondary";
+socket.on("achievements:unlocked",data=>{
+    profile=data.profile;
+    updateProfile();
+    renderShop();
+    renderInventory();
+    renderAchievements();
+
+    data.achievements.forEach((a,i)=>{
+        setTimeout(()=>{
+            toast("🏆 ¡LOGRO DESBLOQUEADO: "+a.name+"! +"+a.reward+" Gastersitos");
+        },i*1800);
+    });
+});
+
+function navigate(page){
+    $("gamePage").classList.toggle("hidden",page!=="game");
+    $("shopPage").classList.toggle("hidden",page!=="shop");
+    $("inventoryPage").classList.toggle("hidden",page!=="inventory");
+    $("achievementsPage").classList.toggle("hidden",page!=="achievements");
+
+    $("navGame").className=page==="game"?"":"secondary";
+    $("navShop").className=page==="shop"?"":"secondary";
+    $("navInventory").className=page==="inventory"?"":"secondary";
+    $("navAchievements").className=page==="achievements"?"":"secondary";
 }
 
-$("navGame").onclick = () => navigate("game");
-$("navShop").onclick = () => navigate("shop");
-$("navInventory").onclick = () => navigate("inventory");
+$("navGame").onclick=()=>navigate("game");
+$("navShop").onclick=()=>navigate("shop");
+$("navInventory").onclick=()=>navigate("inventory");
+$("navAchievements").onclick=()=>navigate("achievements");
 
 // BOTIGA
-function renderShop() {
-    if (!profile) return;
+function renderShop(){
+    if(!profile)return;
 
-    const items = profile.catalog.filter(item =>
-        currentCategory === "all" || item.category === currentCategory
+    const items=profile.catalog.filter(i=>
+        currentCategory==="all"||i.category===currentCategory
     );
 
-    $("shopGrid").innerHTML = items.map(item => {
-        const owned = profile.inventory.includes(item.id);
-        const equipped = Object.values(profile.equipped).includes(item.id);
+    $("shopGrid").innerHTML=items.map(item=>{
+        const owned=profile.inventory.includes(item.id);
+        const equipped=Object.values(profile.equipped).includes(item.id);
 
         return `
-        <div class="shop-item ${equipped ? "equipped" : ""}">
+        <div class="shop-item ${equipped?"equipped":""}">
             <div class="shop-icon">${esc(item.icon)}</div>
             <h3>${esc(item.name)}</h3>
             <div class="small muted">${esc(item.description)}</div>
             <div class="shop-price">💜 ${item.price} Gastersitos</div>
-            <button ${owned ? "disabled" : ""} data-buy="${esc(item.id)}">
-                ${owned ? "✓ DESBLOQUEADO" : "COMPRAR"}
+            <button ${owned?"disabled":""} data-buy="${esc(item.id)}">
+                ${owned?"✓ DESBLOQUEADO":"COMPRAR"}
             </button>
         </div>`;
     }).join("");
 
-    $("shopGrid").querySelectorAll("[data-buy]").forEach(button => {
-        button.onclick = () => buyItem(button.dataset.buy);
+    $("shopGrid").querySelectorAll("[data-buy]").forEach(button=>{
+        button.onclick=()=>buyItem(button.dataset.buy);
     });
 }
 
-function buyItem(itemId) {
-    $("shopMessage").textContent = "Procesando compra...";
-
-    socket.emit("shop:buy", { itemId }, result => {
-        if (!result.ok) {
-            $("shopMessage").textContent = result.error;
+function buyItem(itemId){
+    socket.emit("shop:buy",{itemId},result=>{
+        if(!result.ok){
+            $("shopMessage").textContent=result.error;
             return;
         }
-
-        profile = result.profile;
+        profile=result.profile;
         updateProfile();
         renderShop();
         renderInventory();
-
-        $("shopMessage").textContent = "¡Objeto comprado correctamente!";
+        $("shopMessage").textContent="¡Objeto comprado correctamente!";
     });
 }
 
-document.querySelectorAll(".categoryBtn").forEach(button => {
-    button.onclick = () => {
-        currentCategory = button.dataset.category;
-
-        document.querySelectorAll(".categoryBtn").forEach(b => {
-            b.className = b === button ? "" : "secondary";
+document.querySelectorAll(".categoryBtn").forEach(button=>{
+    button.onclick=()=>{
+        currentCategory=button.dataset.category;
+        document.querySelectorAll(".categoryBtn").forEach(b=>{
+            b.className=b===button?"":"secondary";
         });
-
         renderShop();
     };
 });
 
 // INVENTARI
-function renderInventory() {
-    if (!profile) return;
+function renderInventory(){
+    if(!profile)return;
 
-    const items = profile.catalog.filter(item =>
-        profile.inventory.includes(item.id)
-    );
+    const items=profile.catalog.filter(i=>profile.inventory.includes(i.id));
 
-    if (!items.length) {
-        $("inventoryGrid").innerHTML =
-            '<p class="muted">Todavía no tienes objetos. ¡Visita la tienda!</p>';
+    if(!items.length){
+        $("inventoryGrid").innerHTML='<p class="muted">Todavía no tienes objetos. ¡Visita la tienda!</p>';
         return;
     }
 
-    $("inventoryGrid").innerHTML = items.map(item => {
-        const slot = {
-            sounds: "sound",
-            frames: "frame",
-            stickers: "sticker"
-        }[item.category];
-
-        const equipped = profile.equipped[slot] === item.id;
+    $("inventoryGrid").innerHTML=items.map(item=>{
+        const slot={sounds:"sound",frames:"frame",stickers:"sticker"}[item.category];
+        const equipped=profile.equipped[slot]===item.id;
 
         return `
-        <div class="shop-item ${equipped ? "equipped" : ""}">
+        <div class="shop-item ${equipped?"equipped":""}">
             <div class="shop-icon">${esc(item.icon)}</div>
             <h3>${esc(item.name)}</h3>
             <div class="muted small">${esc(item.category)}</div>
             <button data-equip="${esc(item.id)}">
-                ${equipped ? "✓ EQUIPADO (DESEQUIPAR)" : "EQUIPAR"}
+                ${equipped?"✓ EQUIPADO (DESEQUIPAR)":"EQUIPAR"}
             </button>
         </div>`;
     }).join("");
 
-    $("inventoryGrid").querySelectorAll("[data-equip]").forEach(button => {
-        button.onclick = () => equipItem(button.dataset.equip);
+    $("inventoryGrid").querySelectorAll("[data-equip]").forEach(button=>{
+        button.onclick=()=>equipItem(button.dataset.equip);
     });
 }
 
-function equipItem(itemId) {
-    socket.emit("shop:equip", { itemId }, result => {
-        if (!result.ok) {
-            $("inventoryMessage").textContent = result.error;
+function equipItem(itemId){
+    socket.emit("shop:equip",{itemId},result=>{
+        if(!result.ok){
+            $("inventoryMessage").textContent=result.error;
             return;
         }
-
-        profile = result.profile;
+        profile=result.profile;
         updateProfile();
         renderShop();
         renderInventory();
-
-        $("inventoryMessage").textContent =
-            "¡Equipamiento actualizado!";
+        $("inventoryMessage").textContent="¡Equipamiento actualizado!";
+        if(room&&!room.started)renderLobby();
+        if(room&&(room.started||room.finished))renderGame();
     });
 }
 
-// REPRODUCCIÓN DE SONIDOS
-function playSound(itemId) {
-    const AudioContextClass =
-        window.AudioContext || window.webkitAudioContext;
+// LOGROS
+function renderAchievements(){
+    if(!profile)return;
 
-    if (!AudioContextClass) return;
+    $("achievementGrid").innerHTML=profile.achievementCatalog.map(a=>{
+        const unlocked=profile.achievements.includes(a.id);
+        const secret=a.secret&&!unlocked;
+        let progress=0;
 
-    const audio = new AudioContextClass();
+        if(a.requirement){
+            progress=Math.min(100,profile.totalGuesses/a.requirement*100);
+        }else if(unlocked){
+            progress=100;
+        }
 
-    const sounds = {
-        sound_pop: [600, 0.12, "sine"],
-        sound_magic: [880, 0.35, "sine"],
-        sound_error: [180, 0.22, "square"]
+        return `
+        <div class="achievement ${unlocked?"unlocked":"locked"}">
+            <div class="achievement-icon">${secret?"❔":esc(a.icon)}</div>
+            <div class="small muted">${secret?"SECRET ACHIEVEMENT":esc(a.subtitle)}</div>
+            <h3>${secret?"???":esc(a.name)}</h3>
+            <div class="small">${secret?"Descubre el secreto.":esc(a.description)}</div>
+            ${!secret&&a.requirement?`
+                <div class="achievement-progress">
+                    <div style="width:${progress}%"></div>
+                </div>
+                <div class="small muted">${Math.min(profile.totalGuesses,a.requirement)} / ${a.requirement}</div>
+            `:""}
+            <div class="shop-price">💜 ${a.reward} Gastersitos</div>
+            <strong style="color:${unlocked?"#65e8a5":"#aab5d2"}">
+                ${unlocked?"✓ COMPLETADO":"🔒 BLOQUEADO"}
+            </strong>
+        </div>`;
+    }).join("");
+}
+
+// SONIDOS
+function playSound(itemId){
+    const AudioClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioClass)return;
+
+    const audio=new AudioClass();
+    const sounds={
+        sound_pop:[600,.12,"sine"],
+        sound_magic:[880,.35,"sine"],
+        sound_error:[180,.22,"square"],
+        sound_victory:[990,.5,"triangle"],
+        sound_bell:[740,.4,"sine"],
+        sound_ghost:[220,.4,"sine"],
+        sound_8bit:[520,.12,"square"],
+        sound_laugh:[330,.2,"triangle"]
     };
 
-    const config = sounds[itemId];
-    if (!config) {
-        audio.close();
-        return;
-    }
+    const config=sounds[itemId];
+    if(!config){audio.close();return;}
 
-    const [frequency, duration, type] = config;
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
+    const [frequency,duration,type]=config;
+    const oscillator=audio.createOscillator();
+    const gain=audio.createGain();
 
-    oscillator.type = type;
-    oscillator.frequency.value = frequency;
-
-    gain.gain.setValueAtTime(0.15, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        audio.currentTime + duration
-    );
-
+    oscillator.type=type;
+    oscillator.frequency.value=frequency;
+    gain.gain.setValueAtTime(.15,audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
     oscillator.connect(gain);
     gain.connect(audio.destination);
-
     oscillator.start();
-    oscillator.stop(audio.currentTime + duration);
-
-    oscillator.onended = () => audio.close();
+    oscillator.stop(audio.currentTime+duration);
+    oscillator.onended=()=>audio.close();
 }
 
-socket.on("game:sound", data => {
-    playSound(data.itemId);
-});
+socket.on("game:sound",data=>playSound(data.itemId));
 
-function sendEquippedSound() {
-    if (!profile || !profile.equipped.sound) {
-        $("gameMsg").textContent = "¡No tienes ningún sonido equipado!";
+function sendEquippedSound(){
+    if(!profile?.equipped.sound){
+        $("gameMsg").textContent="¡No tienes ningún sonido equipado!";
         return;
     }
-
-    socket.emit("game:sound", {
-        itemId: profile.equipped.sound
-    }, result => {
-        if (!result.ok) {
-            $("gameMsg").textContent = result.error;
-        }
+    socket.emit("game:sound",{itemId:profile.equipped.sound},result=>{
+        if(!result.ok)$("gameMsg").textContent=result.error;
     });
 }
 
-// PERFIL Y ESTILOS DEL AVATAR
-function avatarClass() {
-    if (!profile || !profile.equipped.frame) return "";
-
+function avatarClass(){
+    if(!profile?.equipped.frame)return "";
     return {
-        frame_gold: "frame-gold",
-        frame_purple: "frame-purple",
-        frame_cyan: "frame-cyan"
-    }[profile.equipped.frame] || "";
+        frame_gold:"frame-gold",
+        frame_purple:"frame-purple",
+        frame_cyan:"frame-cyan",
+        frame_red:"frame-red",
+        frame_rainbow:"frame-rainbow",
+        frame_dark:"frame-dark",
+        frame_emerald:"frame-emerald",
+        frame_gaster:"frame-gaster"
+    }[profile.equipped.frame]||"";
 }
 
-function mySticker() {
-    if (!profile || !profile.equipped.sticker) return "";
-
-    const item = profile.catalog.find(
-        i => i.id === profile.equipped.sticker
-    );
-
-    return item ? item.icon : "";
+function mySticker(){
+    if(!profile?.equipped.sticker)return "";
+    return profile.catalog.find(i=>i.id===profile.equipped.sticker)?.icon||"";
 }
 
-function avatarHTML(avatar) {
-    const frame = avatarClass();
-
+function avatarHTML(avatar,isMe=false){
+    const frame=isMe?avatarClass():"";
     return avatar
-        ? `<img class="avatar ${frame}" src="${avatar}" alt="Avatar">`
-        : `<div class="avatar ${frame}" style="display:inline-flex;align-items:center;justify-content:center;font-size:35px">👤</div>`;
+        ?`<img class="avatar ${frame}" src="${avatar}" alt="Avatar">`
+        :`<div class="avatar ${frame}" style="display:inline-flex;align-items:center;justify-content:center;font-size:35px">👤</div>`;
 }
 
-// SALA
-function show(id) {
-    ["home", "lobby", "game"].forEach(x =>
-        $(x).classList.toggle("hidden", x !== id)
+// EDITOR DE DIBUJO
+const canvas=$("drawCanvas");
+const ctx=canvas.getContext("2d",{willReadFrequently:true});
+
+function resetCanvas(){
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    undoStack=[];
+    saveUndo();
+}
+resetCanvas();
+
+function saveUndo(){
+    if(undoStack.length>=30)undoStack.shift();
+    undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
+    $("undoBtn").disabled=undoStack.length<=1;
+}
+
+function undo(){
+    if(undoStack.length<=1)return;
+    undoStack.pop();
+    ctx.putImageData(undoStack[undoStack.length-1],0,0);
+    $("undoBtn").disabled=undoStack.length<=1;
+}
+
+$("undoBtn").onclick=undo;
+
+function point(e){
+    const rect=canvas.getBoundingClientRect();
+    return {
+        x:Math.floor((e.clientX-rect.left)*canvas.width/rect.width),
+        y:Math.floor((e.clientY-rect.top)*canvas.height/rect.height)
+    };
+}
+
+function setTool(value){
+    tool=value;
+    $("pencilTool").className=value==="pencil"?"tool-active":"secondary";
+    $("bucketTool").className=value==="bucket"?"tool-active":"secondary";
+    canvas.style.cursor=value==="bucket"?"cell":"crosshair";
+}
+
+$("pencilTool").onclick=()=>setTool("pencil");
+$("bucketTool").onclick=()=>setTool("bucket");
+
+// CUBO DE PINTURA - FLOOD FILL
+function hexToRgb(hex){
+    return {
+        r:parseInt(hex.slice(1,3),16),
+        g:parseInt(hex.slice(3,5),16),
+        b:parseInt(hex.slice(5,7),16)
+    };
+}
+
+function floodFill(startX,startY){
+    const width=canvas.width;
+    const height=canvas.height;
+
+    if(startX<0||startY<0||startX>=width||startY>=height)return;
+
+    const image=ctx.getImageData(0,0,width,height);
+    const data=image.data;
+    const start=(startY*width+startX)*4;
+
+    const target=[data[start],data[start+1],data[start+2],data[start+3]];
+    const fill=hexToRgb($("brushColor").value);
+
+    if(target[0]===fill.r&&target[1]===fill.g&&target[2]===fill.b&&target[3]===255)return;
+
+    const visited=new Uint8Array(width*height);
+    const stack=[startX,startY];
+
+    function matches(index){
+        return data[index]===target[0]&&
+            data[index+1]===target[1]&&
+            data[index+2]===target[2]&&
+            data[index+3]===target[3];
+    }
+
+    let processed=0;
+
+    while(stack.length&&processed<width*height){
+        const y=stack.pop();
+        const x=stack.pop();
+
+        if(x<0||y<0||x>=width||y>=height)continue;
+
+        const pixel=y*width+x;
+        if(visited[pixel])continue;
+
+        visited[pixel]=1;
+        const index=pixel*4;
+
+        if(!matches(index))continue;
+
+        data[index]=fill.r;
+        data[index+1]=fill.g;
+        data[index+2]=fill.b;
+        data[index+3]=255;
+
+        stack.push(x+1,y);
+        stack.push(x-1,y);
+        stack.push(x,y+1);
+        stack.push(x,y-1);
+        processed++;
+    }
+
+    ctx.putImageData(image,0,0);
+    saveUndo();
+}
+
+canvas.addEventListener("pointerdown",e=>{
+    const p=point(e);
+
+    if(tool==="bucket"){
+        floodFill(p.x,p.y);
+        return;
+    }
+
+    drawing=true;
+    lastPoint=p;
+    saveUndo();
+    canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove",e=>{
+    if(!drawing)return;
+
+    const p=point(e);
+    ctx.beginPath();
+    ctx.moveTo(lastPoint.x,lastPoint.y);
+    ctx.lineTo(p.x,p.y);
+    ctx.strokeStyle=$("brushColor").value;
+    ctx.lineWidth=Number($("brushSize").value);
+    ctx.lineCap="round";
+    ctx.lineJoin="round";
+    ctx.stroke();
+    lastPoint=p;
+});
+
+function stopDrawing(){
+    drawing=false;
+    lastPoint=null;
+}
+
+canvas.addEventListener("pointerup",stopDrawing);
+canvas.addEventListener("pointercancel",stopDrawing);
+
+$("clearCanvas").onclick=()=>{
+    saveUndo();
+    resetCanvas();
+};
+
+// GUARDAR AVATAR
+$("saveAvatar").onclick=()=>{
+    const image=canvas.toDataURL("image/png");
+    socket.emit("avatar:save",{image},result=>{
+        $("avatarMsg").textContent=result.ok
+            ?"¡Avatar guardado!"
+            :result.error;
+    });
+};
+
+// SALAS
+function show(id){
+    ["home","lobby","game"].forEach(x=>
+        $(x).classList.toggle("hidden",x!==id)
     );
 }
 
-function playerName() {
-    return $("playerName").value.trim() || "Jugador";
+function playerName(){
+    return $("playerName").value.trim()||"Jugador";
 }
 
-socket.on("room:update", data => {
-    room = data;
+socket.on("room:update",data=>{
+    room=data;
 
-    if (room.started || room.finished) {
+    if(room.started||room.finished){
         show("game");
         renderGame();
-    } else {
+    }else{
         show("lobby");
         renderLobby();
     }
 });
 
-$("createBtn").onclick = () => {
-    if (!profileReady) {
-        $("homeMsg").textContent = "Cargando perfil...";
-        return;
-    }
+$("createBtn").onclick=()=>{
+    if(!profileReady)return $("homeMsg").textContent="Cargando perfil...";
 
-    socket.emit("room:create", { name: playerName() }, result => {
-        if (!result.ok) {
-            $("homeMsg").textContent = result.error;
-            return;
-        }
-
-        myId = socket.id;
-        $("homeMsg").textContent = "Sala creada.";
+    socket.emit("room:create",{name:playerName()},result=>{
+        if(!result.ok)$("homeMsg").textContent=result.error;
+        else $("homeMsg").textContent="Sala creada.";
     });
 };
 
-$("joinBtn").onclick = () => {
-    if (!profileReady) {
-        $("homeMsg").textContent = "Cargando perfil...";
-        return;
-    }
+$("joinBtn").onclick=()=>{
+    if(!profileReady)return $("homeMsg").textContent="Cargando perfil...";
 
-    socket.emit("room:join", {
-        name: playerName(),
-        code: $("roomCode").value.trim().toUpperCase()
-    }, result => {
-        if (!result.ok) {
-            $("homeMsg").textContent = result.error;
-            return;
-        }
-
-        myId = socket.id;
-        $("homeMsg").textContent = "";
+    socket.emit("room:join",{
+        name:playerName(),
+        code:$("roomCode").value.trim().toUpperCase()
+    },result=>{
+        if(!result.ok)$("homeMsg").textContent=result.error;
+        else $("homeMsg").textContent="";
     });
 };
 
-$("copyBtn").onclick = () => {
-    if (room) navigator.clipboard?.writeText(room.code);
+$("copyBtn").onclick=()=>{
+    if(room)navigator.clipboard?.writeText(room.code);
 };
 
-// EDITOR DE DIBUJO
-const canvas = $("drawCanvas");
-const ctx = canvas.getContext("2d");
+// PERSONAJES
+$("addCardBtn").onclick=async()=>{
+    const file=$("charImage").files[0];
+    const name=$("charName").value.trim();
 
-function resetCanvas() {
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-}
-
-resetCanvas();
-
-function point(e) {
-    const rect = canvas.getBoundingClientRect();
-
-    return {
-        x: (e.clientX - rect.left) * canvas.width / rect.width,
-        y: (e.clientY - rect.top) * canvas.height / rect.height
-    };
-}
-
-canvas.addEventListener("pointerdown", e => {
-    drawing = true;
-    lastPoint = point(e);
-    canvas.setPointerCapture(e.pointerId);
-});
-
-canvas.addEventListener("pointermove", e => {
-    if (!drawing) return;
-
-    const p = point(e);
-
-    ctx.beginPath();
-    ctx.moveTo(lastPoint.x, lastPoint.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.strokeStyle = $("brushColor").value;
-    ctx.lineWidth = Number($("brushSize").value);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.stroke();
-
-    lastPoint = p;
-});
-
-function stopDrawing() {
-    drawing = false;
-    lastPoint = null;
-}
-
-canvas.addEventListener("pointerup", stopDrawing);
-canvas.addEventListener("pointercancel", stopDrawing);
-$("clearCanvas").onclick = resetCanvas;
-
-$("saveAvatar").onclick = () => {
-    const image = canvas.toDataURL("image/png");
-
-    socket.emit("avatar:save", { image }, result => {
-        $("avatarMsg").textContent = result.ok
-            ? "¡Avatar guardado!"
-            : result.error;
-    });
-};
-
-// SUBIR PERSONAJE
-$("addCardBtn").onclick = async () => {
-    const file = $("charImage").files[0];
-    const name = $("charName").value.trim();
-
-    if (!name || !file) {
-        $("cardMsg").textContent = "Añade un nombre y una imagen.";
+    if(!name||!file){
+        $("cardMsg").textContent="Añade un nombre y una imagen.";
         return;
     }
 
-    if (!file.type.startsWith("image/")) {
-        $("cardMsg").textContent = "Selecciona una imagen válida.";
+    if(!file.type.startsWith("image/")){
+        $("cardMsg").textContent="Selecciona una imagen válida.";
         return;
     }
 
-    if (file.size > 2 * 1024 * 1024) {
-        $("cardMsg").textContent = "La imagen debe pesar menos de 2 MB.";
+    if(file.size>2*1024*1024){
+        $("cardMsg").textContent="La imagen debe pesar menos de 2 MB.";
         return;
     }
 
-    const image = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
+    const image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=reject;
         reader.readAsDataURL(file);
     });
 
-    socket.emit("card:add", { name, image }, result => {
-        $("cardMsg").textContent = result.ok
-            ? "¡Personaje guardado correctamente!"
-            : result.error;
+    socket.emit("card:add",{name,image},result=>{
+        $("cardMsg").textContent=result.ok
+            ?"¡Personaje guardado correctamente!"
+            :result.error;
 
-        if (result.ok) {
-            $("charName").value = "";
-            $("charImage").value = "";
+        if(result.ok){
+            $("charName").value="";
+            $("charImage").value="";
         }
     });
 };
 
-// SALA
-function renderLobby() {
-    if (!room) return;
+// LOBBY
+function renderLobby(){
+    if(!room)return;
 
-    $("codeDisplay").textContent = room.code;
+    $("codeDisplay").textContent=room.code;
 
-    $("lobbyPlayers").innerHTML = room.players.map(p => `
+    $("lobbyPlayers").innerHTML=room.players.map(p=>`
         <div class="player">
-            ${avatarHTML(p.avatar)}
+            ${avatarHTML(p.avatar,p.id===socket.id)}
             <h3>${esc(p.name)}</h3>
             <div class="muted small">
-                ${p.hasCard ? "✓ Personaje listo" : "Esperando personaje"}
+                ${p.hasCard?"✓ Personaje listo":"Esperando personaje"}
             </div>
-            ${p.id === socket.id && mySticker()
-                ? `<div class="sticker-display">${mySticker()}</div>`
-                : ""}
+            ${p.id===socket.id&&mySticker()?`<div class="sticker-display">${mySticker()}</div>`:""}
         </div>
     `).join("");
 
-    const ready = room.players.length >= 2 &&
-        room.cardsCount === room.players.length;
+    const ready=room.players.length>=2&&room.cardsCount===room.players.length;
+    $("startBtn").disabled=!ready;
+    $("hostStart").classList.toggle("hidden",room.hostId!==socket.id);
 
-    $("startBtn").disabled = !ready;
-    $("hostStart").classList.toggle("hidden", room.hostId !== socket.id);
-
-    $("lobbyInfo").textContent =
-        room.hostId === socket.id
-        ? "Eres el anfitrión. Puedes iniciar la partida cuando todos estén preparados."
-        : "Esperando a que el anfitrión inicie la partida.";
+    $("lobbyInfo").textContent=room.hostId===socket.id
+        ?"Eres el anfitrión. Puedes iniciar la partida cuando todos estén preparados."
+        :"Esperando a que el anfitrión inicie la partida.";
 }
 
-$("startBtn").onclick = () => {
-    socket.emit("game:start", result => {
-        if (!result.ok) $("cardMsg").textContent = result.error;
+$("startBtn").onclick=()=>{
+    socket.emit("game:start",result=>{
+        if(!result.ok)$("cardMsg").textContent=result.error;
     });
 };
 
 // PARTIDA
-function renderGame() {
-    if (!room) return;
+function renderGame(){
+    if(!room)return;
 
-    $("gameMsg").textContent = room.lastMessage || "";
-    $("roundNumber").textContent = room.round || 1;
+    $("gameMsg").textContent=room.lastMessage||"";
+    $("roundNumber").textContent=room.round||1;
 
-    const current = room.turnPlayerId === socket.id;
-    const me = room.players.find(p => p.isMe);
+    const current=room.turnPlayerId===socket.id;
+    const me=room.players.find(p=>p.isMe);
 
     $("guessArea").classList.toggle(
-        "hidden",
-        !room.started || !current || me?.guessed
+        "hidden",!room.started||!current||me?.guessed
     );
 
     $("waitingArea").classList.toggle(
-        "hidden",
-        !room.started || (current && !me?.guessed)
+        "hidden",!room.started||(current&&!me?.guessed)
     );
 
-    $("finishedArea").classList.toggle("hidden", !room.finished);
+    $("finishedArea").classList.toggle("hidden",!room.finished);
 
-    const player = room.players.find(
-        p => p.id === room.turnPlayerId
-    );
+    const player=room.players.find(p=>p.id===room.turnPlayerId);
 
-    $("turnName").textContent = room.finished
-        ? "Finalizado"
-        : player?.name || "—";
+    $("turnName").textContent=room.finished?"Finalizado":player?.name||"—";
 
-    $("gamePlayers").innerHTML = room.players.map(p => {
-        let character = "";
+    $("gamePlayers").innerHTML=room.players.map(p=>{
+        let character="";
 
-        if (p.isMe) {
-            character = `
+        if(p.isMe){
+            character=`
                 <div class="mystery">❓<small>TU PERSONAJE</small></div>
                 <div class="character-name">IDENTIDAD OCULTA</div>`;
-        } else if (p.character) {
-            character = `
+        }else if(p.character){
+            character=`
                 <img class="character" src="${p.character.image}" alt="Personaje">
                 <div class="character-name">${esc(p.character.name)}</div>`;
-        } else {
-            character = `
+        }else{
+            character=`
                 <div class="mystery">❔</div>
                 <div class="character-name">Sin asignar</div>`;
         }
 
         return `
-            <div class="player ${p.guessed ? "guessed" : ""}">
-                ${avatarHTML(p.avatar)}
-                <h3>${esc(p.name)} ${p.isMe ? "(TÚ)" : ""}</h3>
+            <div class="player ${p.guessed?"guessed":""}">
+                ${avatarHTML(p.avatar,p.isMe)}
+                <h3>${esc(p.name)} ${p.isMe?"(TÚ)":""}</h3>
                 ${character}
-                ${p.rank ? `<div class="badge">TOP ${p.rank}</div>` : ""}
+                ${p.rank?`<div class="badge">TOP ${p.rank}</div>`:""}
+                ${p.isMe&&mySticker()?`<div class="sticker-display">${mySticker()}</div>`:""}
             </div>`;
     }).join("");
 
-    if (room.finished) {
+    if(room.finished){
         clearInterval(timerLoop);
-        $("timer").textContent = "—";
+        $("timer").textContent="—";
+        $("finishTitle").textContent="🏆 ¡Partida completada!";
+        $("finishText").textContent="¡Todos han conseguido adivinar su personaje!";
 
-        $("finishTitle").textContent = "🏆 ¡Partida completada!";
-
-        $("finishText").textContent =
-            "¡Todos han conseguido adivinar su personaje!";
-
-        $("finalRanking").innerHTML = room.rankings.map((entry, index) => {
-            const reward = room.rewards?.[entry.playerId] || 0;
-
+        $("finalRanking").innerHTML=room.rankings.map((entry,index)=>{
+            const reward=room.rewards?.[entry.playerId]||0;
             return `
                 <div class="rank-row">
-                    <span>
-                        ${index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : "🏅"}
-                        ${esc(entry.name)}
-                    </span>
-                    <span class="badge">
-                        TOP ${index + 1} · +${reward} 💜
-                    </span>
+                    <span>${index===0?"🥇":index===1?"🥈":index===2?"🥉":"🏅"}
+                    ${esc(entry.name)}</span>
+                    <span class="badge">TOP ${index+1} · +${reward} 💜</span>
                 </div>`;
         }).join("");
 
-        const isHost = room.hostId === socket.id;
-
-        $("newGameBtn").classList.toggle("hidden", !isHost);
-
-        $("hostWait").textContent = isHost
-            ? "Puedes iniciar una nueva partida."
-            : "Esperando a que el anfitrión inicie otra partida.";
+        const isHost=room.hostId===socket.id;
+        $("newGameBtn").classList.toggle("hidden",!isHost);
+        $("hostWait").textContent=isHost
+            ?"Puedes iniciar una nueva partida."
+            :"Esperando a que el anfitrión inicie otra partida.";
 
         refreshProfile();
         return;
@@ -871,86 +968,74 @@ function renderGame() {
 }
 
 // TEMPORIZADOR
-function updateTimer() {
+function updateTimer(){
     clearInterval(timerLoop);
 
-    function tick() {
-        if (!room || !room.started || !room.deadline) {
-            $("timer").textContent = "60";
+    function tick(){
+        if(!room||!room.started||!room.deadline){
+            $("timer").textContent="60";
             return;
         }
-
-        const left = Math.max(
-            0,
-            Math.ceil((room.deadline - Date.now()) / 1000)
+        $("timer").textContent=Math.max(
+            0,Math.ceil((room.deadline-Date.now())/1000)
         );
-
-        $("timer").textContent = left;
     }
 
     tick();
-    timerLoop = setInterval(tick, 200);
+    timerLoop=setInterval(tick,200);
 }
 
 // ADIVINANZA
-function guess() {
-    const value = $("guessInput").value.trim();
+function guess(){
+    const value=$("guessInput").value.trim();
+    if(!value)return;
 
-    if (!value) return;
+    $("guessBtn").disabled=true;
 
-    $("guessBtn").disabled = true;
+    socket.emit("game:guess",{guess:value},result=>{
+        $("guessBtn").disabled=false;
 
-    socket.emit("game:guess", { guess: value }, result => {
-        $("guessBtn").disabled = false;
-
-        if (!result.ok) {
-            $("gameMsg").textContent = result.error;
+        if(!result.ok){
+            $("gameMsg").textContent=result.error;
             return;
         }
 
-        $("guessInput").value = "";
-
-        $("gameMsg").textContent = result.correct
-            ? "¡Correcto! ¡Has conseguido el TOP " + result.rank + "!"
-            : "¡Incorrecto! Has perdido el turno.";
+        $("guessInput").value="";
+        $("gameMsg").textContent=result.correct
+            ?"¡Correcto! ¡Has conseguido el TOP "+result.rank+"!"
+            :"¡Incorrecto! Has perdido el turno.";
     });
 }
 
-$("guessBtn").onclick = guess;
-
-$("guessInput").addEventListener("keydown", e => {
-    if (e.key === "Enter") guess();
+$("guessBtn").onclick=guess;
+$("guessInput").addEventListener("keydown",e=>{
+    if(e.key==="Enter")guess();
 });
 
-// SONIDO EQUIPADO
-const soundButton = document.createElement("button");
-soundButton.textContent = "🔊 USAR MI SONIDO";
-soundButton.className = "secondary";
-soundButton.style.width = "100%";
-soundButton.style.marginTop = "12px";
-soundButton.onclick = sendEquippedSound;
-
-$("game").insertBefore(soundButton, $("finishedArea"));
+// SONIDO
+const soundButton=document.createElement("button");
+soundButton.textContent="🔊 USAR MI SONIDO";
+soundButton.className="secondary";
+soundButton.style.width="100%";
+soundButton.style.marginTop="12px";
+soundButton.onclick=sendEquippedSound;
+$("game").insertBefore(soundButton,$("finishedArea"));
 
 // NUEVA PARTIDA
-$("newGameBtn").onclick = () => {
-    socket.emit("game:start", result => {
-        if (!result.ok) {
-            $("finishText").textContent = result.error;
-        }
+$("newGameBtn").onclick=()=>{
+    socket.emit("game:start",result=>{
+        if(!result.ok)$("finishText").textContent=result.error;
     });
 };
 
 // LIBRETA
-$("notes").value = localStorage.getItem("quienquien_notes") || "";
-
-$("notes").oninput = () => {
-    localStorage.setItem("quienquien_notes", $("notes").value);
+$("notes").value=localStorage.getItem("quienquien_notes")||"";
+$("notes").oninput=()=>{
+    localStorage.setItem("quienquien_notes",$("notes").value);
 };
-
-$("clearNotes").onclick = () => {
-    if (confirm("¿Borrar tus notas?")) {
-        $("notes").value = "";
+$("clearNotes").onclick=()=>{
+    if(confirm("¿Borrar tus notas?")){
+        $("notes").value="";
         localStorage.removeItem("quienquien_notes");
     }
 };
