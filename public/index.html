@@ -58,10 +58,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .frame-dark{border-color:#64748b;box-shadow:0 0 12px #64748b}
 .frame-emerald{border-color:#34d399;box-shadow:0 0 12px #34d399}
 .frame-gaster{border-color:#e879f9;box-shadow:0 0 15px #e879f9}
-.frame-sunset{border-color:#fb923c;box-shadow:0 0 12px #fb923c}
-.frame-ice{border-color:#a5f3fc;box-shadow:0 0 12px #a5f3fc}
-.frame-neon{border-color:#4ade80;box-shadow:0 0 14px #4ade80}
-.frame-void{border-color:#a78bfa;box-shadow:0 0 14px #312e81}
 .sticker-display{font-size:22px;min-height:26px}
 .rank-row{display:flex;justify-content:space-between;gap:10px;padding:10px;background:#0c1428;border-radius:9px;margin:6px 0}
 .badge{color:#f5d76e;font-weight:bold}
@@ -71,11 +67,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .achievement-progress{height:8px;border-radius:8px;background:#263451;overflow:hidden}
 .achievement-progress div{height:100%;background:#a78bfa}
 .tool-active{outline:2px solid #67e8f9;background:#4d3b9c}
-#clickerWidget{position:fixed;right:14px;bottom:14px;z-index:18;width:190px;background:#151e35;border:1px solid #8b70ee;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0009;text-align:center}
-#clickerWidget h3{margin:0 0 5px;font-size:15px}
-#clickerButton{width:100%;height:62px;font-size:25px;margin:7px 0;background:linear-gradient(135deg,#7958e8,#b45ce6)}
-#clickerWidget .small{font-size:11px}
-#clickerUpgrade{width:100%;padding:8px;font-size:12px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;background:#202d4d;border:1px solid #a78bfa;border-radius:12px;padding:14px 18px;max-width:90%;text-align:center;box-shadow:0 8px 30px #0008}
 @media(max-width:600px){
  header{padding:18px 10px}
@@ -153,22 +144,22 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <h2>Jugadores en la sala</h2>
 <div id="lobbyPlayers" class="players"></div>
 
-<section id="hostCoinsPanel" class="panel hidden" style="margin-top:16px">
-<h3>💜 Dar Gastersitos</h3>
-<p class="muted small">Como creador de la sala, puedes regalar monedas a cualquier jugador.</p>
+<div id="giftPanel" class="panel hidden" style="margin-top:16px;border-color:#9a7af5">
+<h3>💜 Regalar Gastersitos</h3>
+<p class="muted small">Solo el creador de la sala puede enviar monedas a los jugadores.</p>
 <div class="row">
 <div class="grow">
 <label for="giftTarget">Jugador</label>
-<select id="giftTarget" style="width:100%"></select>
+<select id="giftTarget" style="width:100%;font:inherit;border-radius:10px;padding:12px;border:1px solid #3b4b70;background:#0d1529;color:white;min-height:44px"></select>
 </div>
 <div class="grow">
-<label for="giftAmount">Cantidad</label>
-<input id="giftAmount" type="number" min="1" max="10000" step="1" value="50">
+<label for="giftAmount">Cantidad (1–10.000)</label>
+<input id="giftAmount" type="number" min="1" max="10000" step="1" value="10">
 </div>
 </div>
-<button id="giftCoinsBtn" style="margin-top:10px;width:100%">REGALAR GASTERSTITOS</button>
-<p id="giftCoinsMsg" class="muted small"></p>
-</section>
+<button id="giftBtn" style="margin-top:10px;width:100%">🎁 REGALAR GASTERSTITOS</button>
+<p id="giftMessage" class="muted small"></p>
+</div>
 
 <hr style="border-color:#354466;margin:22px 0">
 
@@ -197,7 +188,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <hr style="border-color:#354466;margin:22px 0">
 
 <h2>🖼️ Personaje para otro jugador</h2>
-<p class="muted small">Sube una imagen y su nombre. Se asignará aleatoriamente al empezar la partida.</p>
+<p class="muted small">Sube una imagen y su nombre. Se asignará aleatoriamente a otro jugador al empezar.</p>
 
 <label>Nombre del personaje</label>
 <input id="charName" maxlength="32" placeholder="Ej. Gaster">
@@ -301,14 +292,6 @@ Espera tu turno. Puedes observar los personajes de los demás.
 
 </main>
 
-<div id="clickerWidget">
-    <h3>🖱️ CLICKER</h3>
-    <div class="small muted">Puntos: <strong id="clickerPoints">0</strong></div>
-    <button id="clickerButton" aria-label="Hacer clic">💜 CLICK</button>
-    <div class="small muted">Clics enviados: <span id="clickerSent">0</span></div>
-    <button id="clickerUpgrade" class="secondary">Mejorar clic · 50 puntos</button>
-</div>
-
 <div id="toast" class="hidden"></div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -411,6 +394,20 @@ socket.on("achievements:unlocked",data=>{
             toast("🏆 ¡LOGRO DESBLOQUEADO: "+a.name+"! +"+a.reward+" Gastersitos");
         },i*1800);
     });
+});
+
+// Regalos de Gastersitos enviados por el creador de la sala.
+socket.on("coins:gifted",data=>{
+    if(data.profile){
+        profile=data.profile;
+        profileReady=true;
+        updateProfile();
+        renderShop();
+        renderInventory();
+        renderAchievements();
+    }
+    toast("💜 Has recibido "+Number(data.amount||0).toLocaleString("es-ES")+
+        " Gastersitos de "+(data.from||"el anfitrión")+".");
 });
 
 function navigate(page){
@@ -540,8 +537,7 @@ function renderAchievements(){
         let progress=0;
 
         if(a.requirement){
-            const stat=a.stat||"totalGuesses";
-            progress=Math.min(100,(Number(profile[stat])||0)/a.requirement*100);
+            progress=Math.min(100,profile.totalGuesses/a.requirement*100);
         }else if(unlocked){
             progress=100;
         }
@@ -556,7 +552,7 @@ function renderAchievements(){
                 <div class="achievement-progress">
                     <div style="width:${progress}%"></div>
                 </div>
-                <div class="small muted">${Math.min(Number(profile[a.stat||"totalGuesses"])||0,a.requirement)} / ${a.requirement}</div>
+                <div class="small muted">${Math.min(profile.totalGuesses,a.requirement)} / ${a.requirement}</div>
             `:""}
             <div class="shop-price">💜 ${a.reward} Gastersitos</div>
             <strong style="color:${unlocked?"#65e8a5":"#aab5d2"}">
@@ -580,11 +576,7 @@ function playSound(itemId){
         sound_bell:[740,.4,"sine"],
         sound_ghost:[220,.4,"sine"],
         sound_8bit:[520,.12,"square"],
-        sound_laugh:[330,.2,"triangle"],
-        sound_glitch:[110,.28,"sawtooth"],
-        sound_orbit:[660,.55,"sine"],
-        sound_coin:[1200,.16,"square"],
-        sound_bubble:[520,.3,"sine"]
+        sound_laugh:[330,.2,"triangle"]
     };
 
     const config=sounds[itemId];
@@ -627,11 +619,7 @@ function avatarClass(){
         frame_rainbow:"frame-rainbow",
         frame_dark:"frame-dark",
         frame_emerald:"frame-emerald",
-        frame_gaster:"frame-gaster",
-        frame_sunset:"frame-sunset",
-        frame_ice:"frame-ice",
-        frame_neon:"frame-neon",
-        frame_void:"frame-void"
+        frame_gaster:"frame-gaster"
     }[profile.equipped.frame]||"";
 }
 
@@ -646,580 +634,5 @@ function avatarHTML(avatar,isMe=false){
         ?`<img class="avatar ${frame}" src="${avatar}" alt="Avatar">`
         :`<div class="avatar ${frame}" style="display:inline-flex;align-items:center;justify-content:center;font-size:35px">👤</div>`;
 }
-
-// EDITOR DE DIBUJO
-const canvas=$("drawCanvas");
-const ctx=canvas.getContext("2d",{willReadFrequently:true});
-
-function resetCanvas(){
-    ctx.fillStyle="#ffffff";
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-    undoStack=[];
-    saveUndo();
-}
-resetCanvas();
-
-function saveUndo(){
-    if(undoStack.length>=30)undoStack.shift();
-    undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
-    $("undoBtn").disabled=undoStack.length<=1;
-}
-
-function undo(){
-    if(undoStack.length<=1)return;
-    undoStack.pop();
-    ctx.putImageData(undoStack[undoStack.length-1],0,0);
-    $("undoBtn").disabled=undoStack.length<=1;
-}
-
-$("undoBtn").onclick=undo;
-
-function point(e){
-    const rect=canvas.getBoundingClientRect();
-    return {
-        x:Math.floor((e.clientX-rect.left)*canvas.width/rect.width),
-        y:Math.floor((e.clientY-rect.top)*canvas.height/rect.height)
-    };
-}
-
-function setTool(value){
-    tool=value;
-    $("pencilTool").className=value==="pencil"?"tool-active":"secondary";
-    $("bucketTool").className=value==="bucket"?"tool-active":"secondary";
-    canvas.style.cursor=value==="bucket"?"cell":"crosshair";
-}
-
-$("pencilTool").onclick=()=>setTool("pencil");
-$("bucketTool").onclick=()=>setTool("bucket");
-
-// CUBO DE PINTURA - FLOOD FILL
-function hexToRgb(hex){
-    return {
-        r:parseInt(hex.slice(1,3),16),
-        g:parseInt(hex.slice(3,5),16),
-        b:parseInt(hex.slice(5,7),16)
-    };
-}
-
-function floodFill(startX,startY){
-    const width=canvas.width;
-    const height=canvas.height;
-
-    if(startX<0||startY<0||startX>=width||startY>=height)return;
-
-    const image=ctx.getImageData(0,0,width,height);
-    const data=image.data;
-    const start=(startY*width+startX)*4;
-
-    const target=[data[start],data[start+1],data[start+2],data[start+3]];
-    const fill=hexToRgb($("brushColor").value);
-
-    if(target[0]===fill.r&&target[1]===fill.g&&target[2]===fill.b&&target[3]===255)return;
-
-    const visited=new Uint8Array(width*height);
-    const stack=[startX,startY];
-
-    function matches(index){
-        return data[index]===target[0]&&
-            data[index+1]===target[1]&&
-            data[index+2]===target[2]&&
-            data[index+3]===target[3];
-    }
-
-    let processed=0;
-
-    while(stack.length&&processed<width*height){
-        const y=stack.pop();
-        const x=stack.pop();
-
-        if(x<0||y<0||x>=width||y>=height)continue;
-
-        const pixel=y*width+x;
-        if(visited[pixel])continue;
-
-        visited[pixel]=1;
-        const index=pixel*4;
-
-        if(!matches(index))continue;
-
-        data[index]=fill.r;
-        data[index+1]=fill.g;
-        data[index+2]=fill.b;
-        data[index+3]=255;
-
-        stack.push(x+1,y);
-        stack.push(x-1,y);
-        stack.push(x,y+1);
-        stack.push(x,y-1);
-        processed++;
-    }
-
-    ctx.putImageData(image,0,0);
-    saveUndo();
-}
-
-canvas.addEventListener("pointerdown",e=>{
-    const p=point(e);
-
-    if(tool==="bucket"){
-        floodFill(p.x,p.y);
-        return;
-    }
-
-    drawing=true;
-    lastPoint=p;
-    canvas.setPointerCapture(e.pointerId);
-});
-
-canvas.addEventListener("pointermove",e=>{
-    if(!drawing)return;
-
-    const p=point(e);
-    ctx.beginPath();
-    ctx.moveTo(lastPoint.x,lastPoint.y);
-    ctx.lineTo(p.x,p.y);
-    ctx.strokeStyle=$("brushColor").value;
-    ctx.lineWidth=Number($("brushSize").value);
-    ctx.lineCap="round";
-    ctx.lineJoin="round";
-    ctx.stroke();
-    lastPoint=p;
-});
-
-function stopDrawing(){
-    if(drawing)saveUndo();
-    drawing=false;
-    lastPoint=null;
-}
-
-canvas.addEventListener("pointerup",stopDrawing);
-canvas.addEventListener("pointercancel",stopDrawing);
-
-$("clearCanvas").onclick=()=>{
-    ctx.fillStyle="#ffffff";
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-    saveUndo();
-};
-
-// GUARDAR AVATAR
-$("saveAvatar").onclick=()=>{
-    const image=canvas.toDataURL("image/png");
-    socket.emit("avatar:save",{image},result=>{
-        $("avatarMsg").textContent=result.ok
-            ?"¡Avatar guardado!"
-            :result.error;
-    });
-};
-
-// SALAS
-function show(id){
-    ["home","lobby","game"].forEach(x=>
-        $(x).classList.toggle("hidden",x!==id)
-    );
-}
-
-function playerName(){
-    return $("playerName").value.trim()||"Jugador";
-}
-
-socket.on("room:update",data=>{
-    room=data;
-
-    if(room.started||room.finished){
-        show("game");
-        renderGame();
-    }else{
-        show("lobby");
-        renderLobby();
-    }
-});
-
-$("createBtn").onclick=()=>{
-    if(!profileReady)return $("homeMsg").textContent="Cargando perfil...";
-
-    socket.emit("room:create",{name:playerName()},result=>{
-        if(!result.ok)$("homeMsg").textContent=result.error;
-        else $("homeMsg").textContent="Sala creada.";
-    });
-};
-
-$("joinBtn").onclick=()=>{
-    if(!profileReady)return $("homeMsg").textContent="Cargando perfil...";
-
-    socket.emit("room:join",{
-        name:playerName(),
-        code:$("roomCode").value.trim().toUpperCase()
-    },result=>{
-        if(!result.ok)$("homeMsg").textContent=result.error;
-        else $("homeMsg").textContent="";
-    });
-};
-
-$("copyBtn").onclick=()=>{
-    if(room)navigator.clipboard?.writeText(room.code);
-};
-
-// PERSONAJES
-$("addCardBtn").onclick=async()=>{
-    const file=$("charImage").files[0];
-    const name=$("charName").value.trim();
-
-    if(!name||!file){
-        $("cardMsg").textContent="Añade un nombre y una imagen.";
-        return;
-    }
-
-    if(!file.type.startsWith("image/")){
-        $("cardMsg").textContent="Selecciona una imagen válida.";
-        return;
-    }
-
-    if(file.size>2*1024*1024){
-        $("cardMsg").textContent="La imagen debe pesar menos de 2 MB.";
-        return;
-    }
-
-    const image=await new Promise((resolve,reject)=>{
-        const reader=new FileReader();
-        reader.onload=()=>resolve(reader.result);
-        reader.onerror=reject;
-        reader.readAsDataURL(file);
-    });
-
-    socket.emit("card:add",{name,image},result=>{
-        $("cardMsg").textContent=result.ok
-            ?"¡Personaje guardado correctamente!"
-            :result.error;
-
-        if(result.ok){
-            $("charName").value="";
-            $("charImage").value="";
-        }
-    });
-};
-
-// LOBBY
-function renderLobby(){
-    if(!room)return;
-
-    $("codeDisplay").textContent=room.code;
-
-    $("lobbyPlayers").innerHTML=room.players.map(p=>`
-        <div class="player">
-            ${avatarHTML(p.avatar,p.id===socket.id)}
-            <h3>${esc(p.name)}</h3>
-            <div class="muted small">
-                ${p.hasCard?"✓ Personaje listo":"Esperando personaje"}
-            </div>
-            ${p.id===socket.id&&mySticker()?`<div class="sticker-display">${mySticker()}</div>`:""}
-        </div>
-    `).join("");
-
-    const isHost=room.hostId===socket.id;
-    const ready=room.players.length>=2&&room.cardsCount===room.players.length;
-    $("startBtn").disabled=!ready;
-    $("hostStart").classList.toggle("hidden",!isHost);
-    $("hostCoinsPanel").classList.toggle("hidden",!isHost);
-
-    if(isHost) {
-        const previousTarget=$("giftTarget").value;
-        $("giftTarget").innerHTML=room.players
-            .filter(p=>p.id!==socket.id)
-            .map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`)
-            .join("");
-        if(room.players.some(p=>p.id===previousTarget)) $("giftTarget").value=previousTarget;
-        $("giftCoinsBtn").disabled=room.players.length<2;
-        if(room.players.length<2) $("giftCoinsMsg").textContent="Cuando entre otro jugador podrás regalarle monedas.";
-    }
-
-    $("lobbyInfo").textContent=room.hostId===socket.id
-        ?"Eres el anfitrión. Puedes iniciar la partida cuando todos estén preparados."
-        :"Esperando a que el anfitrión inicie la partida.";
-}
-
-$("giftCoinsBtn").onclick=()=>{
-    const targetId=$("giftTarget").value;
-    const amount=Number($("giftAmount").value);
-
-    if(!targetId){
-        $("giftCoinsMsg").textContent="No hay ningún jugador al que regalar monedas.";
-        return;
-    }
-
-    if(!Number.isInteger(amount)||amount<1||amount>10000){
-        $("giftCoinsMsg").textContent="Introduce una cantidad entre 1 y 10.000.";
-        return;
-    }
-
-    $("giftCoinsBtn").disabled=true;
-
-    socket.emit("room:giveCoins",{targetId,amount},result=>{
-        $("giftCoinsBtn").disabled=false;
-
-        if(!result.ok){
-            $("giftCoinsMsg").textContent=result.error;
-            return;
-        }
-
-        $("giftCoinsMsg").textContent=
-            "Has regalado "+result.amount+" Gastersitos a "+result.targetName+".";
-    });
-};
-
-socket.on("coins:gifted",data=>{
-    if(data.profile){
-        profile=data.profile;
-        updateProfile();
-        renderShop();
-        renderInventory();
-        renderAchievements();
-    }else{
-        refreshProfile();
-    }
-
-    toast("💜 "+data.from+" te ha regalado "+data.amount+" Gastersitos.");
-});
-
-$("startBtn").onclick=()=>{
-    socket.emit("game:start",result=>{
-        if(!result.ok)$("cardMsg").textContent=result.error;
-    });
-};
-
-// PARTIDA
-function renderGame(){
-    if(!room)return;
-
-    $("gameMsg").textContent=room.lastMessage||"";
-    $("roundNumber").textContent=room.round||1;
-
-    const current=room.turnPlayerId===socket.id;
-    const me=room.players.find(p=>p.isMe);
-
-    $("guessArea").classList.toggle(
-        "hidden",!room.started||!current||me?.guessed
-    );
-
-    $("waitingArea").classList.toggle(
-        "hidden",!room.started||(current&&!me?.guessed)
-    );
-
-    $("finishedArea").classList.toggle("hidden",!room.finished);
-
-    const player=room.players.find(p=>p.id===room.turnPlayerId);
-
-    $("turnName").textContent=room.finished?"Finalizado":player?.name||"—";
-
-    $("gamePlayers").innerHTML=room.players.map(p=>{
-        let character="";
-
-        if(p.isMe && p.guessed && p.myCharacter){
-            character=`
-                <img class="character" src="${p.myCharacter.image}" alt="Tu personaje">
-                <div class="character-name">🎉 ${esc(p.myCharacter.name)} · ¡ERA TU PERSONAJE!</div>`;
-        }else if(p.isMe){
-            character=`
-                <div class="mystery">❓<small>TU PERSONAJE</small></div>
-                <div class="character-name">IDENTIDAD OCULTA</div>`;
-        }else if(p.character){
-            character=`
-                <img class="character" src="${p.character.image}" alt="Personaje">
-                <div class="character-name">${esc(p.character.name)}</div>`;
-        }else{
-            character=`
-                <div class="mystery">❔</div>
-                <div class="character-name">Sin asignar</div>`;
-        }
-
-        return `
-            <div class="player ${p.guessed?"guessed":""}">
-                ${avatarHTML(p.avatar,p.isMe)}
-                <h3>${esc(p.name)} ${p.isMe?"(TÚ)":""}</h3>
-                ${character}
-                ${p.rank?`<div class="badge">TOP ${p.rank}</div>`:""}
-                ${p.isMe&&mySticker()?`<div class="sticker-display">${mySticker()}</div>`:""}
-            </div>`;
-    }).join("");
-
-    if(room.finished){
-        clearInterval(timerLoop);
-        $("timer").textContent="—";
-        $("finishTitle").textContent="🏆 ¡Partida completada!";
-        $("finishText").textContent="¡Todos han conseguido adivinar su personaje!";
-
-        $("finalRanking").innerHTML=room.rankings.map((entry,index)=>{
-            const reward=room.rewards?.[entry.playerId]||0;
-
-            return `
-                <div class="rank-row">
-                    <span>${index===0?"🥇":index===1?"🥈":index===2?"🥉":"🏅"}
-                    ${esc(entry.name)}</span>
-                    <span class="badge">TOP ${index+1} · +${reward} 💜</span>
-                </div>`;
-        }).join("");
-
-        const isHost=room.hostId===socket.id;
-        $("newGameBtn").classList.toggle("hidden",!isHost);
-        $("hostWait").textContent=isHost
-            ?"Puedes iniciar una nueva partida."
-            :"Esperando a que el anfitrión inicie otra partida.";
-
-        refreshProfile();
-        return;
-    }
-
-    updateTimer();
-}
-
-// TEMPORIZADOR
-function updateTimer(){
-    clearInterval(timerLoop);
-
-    function tick(){
-        if(!room||!room.started||!room.deadline){
-            $("timer").textContent="60";
-            return;
-        }
-
-        $("timer").textContent=Math.max(
-            0,Math.ceil((room.deadline-Date.now())/1000)
-        );
-    }
-
-    tick();
-    timerLoop=setInterval(tick,200);
-}
-
-// ADIVINANZA
-function guess(){
-    const value=$("guessInput").value.trim();
-    if(!value)return;
-
-    $("guessBtn").disabled=true;
-
-    socket.emit("game:guess",{guess:value},result=>{
-        $("guessBtn").disabled=false;
-
-        if(!result.ok){
-            $("gameMsg").textContent=result.error;
-            return;
-        }
-
-        $("guessInput").value="";
-        $("gameMsg").textContent=result.correct
-            ?"¡Correcto! ¡Has conseguido el TOP "+result.rank+"!"
-            :"¡Incorrecto! Has perdido el turno.";
-    });
-}
-
-$("guessBtn").onclick=guess;
-
-$("guessInput").addEventListener("keydown",e=>{
-    if(e.key==="Enter")guess();
-});
-
-// SONIDO
-const soundButton=document.createElement("button");
-soundButton.textContent="🔊 USAR MI SONIDO";
-soundButton.className="secondary";
-soundButton.style.width="100%";
-soundButton.style.marginTop="12px";
-soundButton.onclick=sendEquippedSound;
-$("game").insertBefore(soundButton,$("finishedArea"));
-
-// NUEVA PARTIDA
-$("newGameBtn").onclick=()=>{
-    socket.emit("game:start",result=>{
-        if(!result.ok)$("finishText").textContent=result.error;
-    });
-};
-
-// CLICKER
-let clickerPoints=Number(localStorage.getItem("qq_clicker_points"))||0;
-let clickerPending=Number(localStorage.getItem("qq_clicker_pending"))||0;
-let clickerMultiplier=Number(localStorage.getItem("qq_clicker_multiplier"))||1;
-let clickerSent=Number(localStorage.getItem("qq_clicker_sent"))||0;
-
-function updateClicker(){
-    $("clickerPoints").textContent=clickerPoints;
-    $("clickerSent").textContent=clickerSent;
-    $("clickerUpgrade").textContent=
-        "Mejorar clic · "+(50*clickerMultiplier)+" puntos";
-
-    localStorage.setItem("qq_clicker_points",String(clickerPoints));
-    localStorage.setItem("qq_clicker_pending",String(clickerPending));
-    localStorage.setItem("qq_clicker_multiplier",String(clickerMultiplier));
-    localStorage.setItem("qq_clicker_sent",String(clickerSent));
-}
-
-function claimClicker(){
-    if(!profileReady||clickerPending<100)return;
-
-    const batch=Math.min(100,clickerPending);
-
-    socket.emit("clicker:claim",{clicks:batch},result=>{
-        if(!result.ok){
-            toast(result.error);
-            return;
-        }
-
-        clickerPending-=batch;
-        clickerSent+=batch;
-        profile=result.profile;
-
-        updateProfile();
-        renderShop();
-        renderInventory();
-        renderAchievements();
-
-        if(result.reward>0){
-            toast("🪙 ¡Has conseguido "+result.reward+" Gastersito(s) con el clicker!");
-        }
-
-        updateClicker();
-    });
-}
-
-$("clickerButton").onclick=()=>{
-    clickerPoints+=clickerMultiplier;
-    clickerPending++;
-    updateClicker();
-
-    if(clickerPending>=100)claimClicker();
-};
-
-$("clickerUpgrade").onclick=()=>{
-    const cost=50*clickerMultiplier;
-
-    if(clickerPoints<cost){
-        toast("Necesitas "+cost+" puntos para mejorar.");
-        return;
-    }
-
-    clickerPoints-=cost;
-    clickerMultiplier++;
-    updateClicker();
-
-    toast("⚡ ¡Mejora comprada! Cada clic vale "+clickerMultiplier+" puntos.");
-};
-
-updateClicker();
-
-if(clickerPending>=100)setTimeout(claimClicker,1000);
-
-// LIBRETA
-$("notes").value=localStorage.getItem("quienquien_notes")||"";
-
-$("notes").oninput=()=>{
-    localStorage.setItem("quienquien_notes",$("notes").value);
-};
-
-$("clearNotes").onclick=()=>{
-    if(confirm("¿Borrar tus notas?")){
-        $("notes").value="";
-        localStorage.removeItem("quienquien_notes");
-    }
-};
-</script>
-</body>
-</html>
+ </section>
+</div>
