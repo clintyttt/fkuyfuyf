@@ -3,149 +3,70 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<title>¿Quién es quién? Online</title>
-
+<title>¿Quién es quién?</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;
- background:radial-gradient(circle at top,#202d55,#090e1c 75%);
- color:#f5f5ff;
- font-family:Arial,sans-serif;
- min-height:100vh;
-}
-header{text-align:center;padding:25px 12px}
-h1{font-size:clamp(27px,5vw,43px);margin:0}
-header p{color:#aab5d2}
+body{margin:0;background:radial-gradient(circle at top,#202d55,#090e1c 75%);color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:24px 12px}
+h1{font-size:clamp(27px,5vw,42px);margin:0}
+header p,.muted{color:#aab5d2}
 main{width:min(1000px,94%);margin:auto;padding-bottom:35px}
-.panel{
- background:#151e35;
- border:1px solid #354466;
- border-radius:17px;
- padding:20px;
- margin:14px 0;
-}
+.panel{background:#151e35;border:1px solid #354466;border-radius:17px;padding:18px;margin:14px 0}
 .hidden{display:none!important}
-input,textarea,button{
- font:inherit;
- border-radius:10px;
- padding:12px;
- border:1px solid #3b4b70;
- background:#0d1529;
- color:white;
- min-height:44px;
-}
+input,textarea,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #3b4b70;background:#0d1529;color:white;min-height:44px}
 input,textarea{width:100%;font-size:16px}
-button{
- background:#7958e8;
- border:0;
- font-weight:bold;
- cursor:pointer;
-}
+button{background:#7958e8;border:0;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.4}
 .secondary{background:#30405f}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 .grow{flex:1;min-width:180px}
-.muted{color:#aab5d2}
 .small{font-size:13px}
-.code{
- font-size:29px;
- letter-spacing:5px;
- color:#65e8f4;
- font-weight:bold;
-}
-.players{
- display:grid;
- grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
- gap:15px;
-}
-.player{
- background:#0c1428;
- border:1px solid #344565;
- border-radius:14px;
- padding:12px;
- text-align:center;
- min-width:0;
-}
-.player h3{margin:5px 0 12px}
-.character{
- width:100%;
- height:160px;
- object-fit:contain;
- background:#202c48;
- border-radius:10px;
-}
-.mystery{
- height:160px;
- display:flex;
- flex-direction:column;
- align-items:center;
- justify-content:center;
- background:linear-gradient(145deg,#28375c,#131d36);
- border-radius:10px;
- font-size:48px;
-}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.code{font-size:29px;letter-spacing:5px;color:#65e8f4;font-weight:bold}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px}
+.player{background:#0c1428;border:1px solid #344565;border-radius:14px;padding:11px;text-align:center;min-width:0}
+.player h3{margin:7px 0 12px}
+.avatar{width:90px;height:90px;object-fit:contain;background:#263451;border-radius:50%;border:3px solid #a78bfa}
+.character{width:100%;height:145px;object-fit:contain;background:#202c48;border-radius:10px}
+.mystery{height:145px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(145deg,#28375c,#131d36);border-radius:10px;font-size:45px}
 .mystery small{font-size:12px;color:#aab5d2}
-.character-name{
- margin-top:9px;
- font-weight:bold;
- color:#d5c5ff;
- overflow-wrap:anywhere;
-}
-.timer{
- font-size:43px;
- font-weight:900;
- color:#67e8f9;
-}
-.topline{
- display:flex;
- justify-content:space-between;
- align-items:center;
- flex-wrap:wrap;
- gap:12px;
-}
-.status{
- background:#202d4d;
- border-radius:10px;
- padding:13px;
- margin:12px 0;
- line-height:1.5;
-}
-.note{min-height:145px;resize:vertical}
+.character-name{margin-top:8px;font-weight:bold;color:#d5c5ff;overflow-wrap:anywhere}
+.status{background:#202d4d;border-radius:10px;padding:13px;margin:12px 0;line-height:1.5}
+.timer{font-size:42px;font-weight:900;color:#67e8f9}
+#drawCanvas{width:min(100%,360px);height:auto;aspect-ratio:1;display:block;background:white;border-radius:12px;touch-action:none;border:2px solid #68799e;cursor:crosshair}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.tools input[type=color]{width:48px;height:44px;padding:3px}
+.tools input[type=range]{width:110px}
+.note{min-height:130px;resize:vertical}
 @media(max-width:600px){
  header{padding:18px 10px}
- main{width:calc(100% - 16px)}
- .panel{padding:14px}
- .row{display:flex}
- .grow{min-width:100%;flex:1}
+ main{width:calc(100% - 14px)}
+ .panel{padding:13px}
  .players{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .player{padding:8px}
- .character,.mystery{height:clamp(105px,32vw,145px)}
+ .character,.mystery{height:clamp(100px,30vw,140px)}
  .player h3{font-size:14px}
- .character-name{font-size:13px}
+ .avatar{width:65px;height:65px}
  .timer{font-size:35px}
+ .row>.grow{min-width:100%}
  button{min-height:46px}
- #guessArea .row{display:flex;flex-direction:column}
- #guessArea button{width:100%}
+ #guessBtn,#startBtn,#newGameBtn{width:100%}
 }
 </style>
 </head>
-
 <body>
 
 <header>
 <h1>🕵️ ¿QUIÉN ES QUIÉN?</h1>
-<p>Descubre qué personaje te ha tocado.</p>
+<p>¡Descubre qué personaje te ha tocado!</p>
 </header>
 
 <main>
 
-<!-- INICIO -->
 <section id="home" class="panel">
 <h2>Entrar a una partida</h2>
-
 <label>Tu nombre</label>
 <input id="playerName" maxlength="20" placeholder="Tu nombre">
 
@@ -159,399 +80,468 @@ button:disabled{opacity:.4}
 </div>
 <button id="joinBtn" class="secondary">Unirme</button>
 </div>
-
 <p id="homeMsg" class="muted small"></p>
 </section>
 
-<!-- SALA -->
 <section id="lobby" class="panel hidden">
-
 <div class="topline">
 <div>
-<div class="muted small">CÓDIGO DE SALA</div>
+<div class="small muted">CÓDIGO DE SALA</div>
 <div id="codeDisplay" class="code"></div>
 </div>
 <button id="copyBtn" class="secondary">Copiar código</button>
 </div>
 
-<h2>Jugadores</h2>
-<div id="playersLobby" class="players"></div>
+<h2>Jugadores en la sala</h2>
+<div id="lobbyPlayers" class="players"></div>
 
 <hr style="border-color:#354466;margin:22px 0">
 
-<h2>Sube tu personaje</h2>
-<p class="muted">
-Sube una imagen y escribe su nombre. Tu personaje se asignará
-aleatoriamente a otro jugador.
-</p>
+<h2>🎨 Dibuja tu avatar</h2>
+<p class="muted small">Este dibujo representa a tu jugador. No es el personaje que tendrás que adivinar.</p>
+
+<canvas id="drawCanvas" width="360" height="360"></canvas>
+<div class="tools">
+<label>Color</label>
+<input id="brushColor" type="color" value="#242b49">
+<label>Grosor</label>
+<input id="brushSize" type="range" min="2" max="30" value="8">
+<button id="clearCanvas" class="secondary">Limpiar</button>
+</div>
+<button id="saveAvatar">Guardar avatar</button>
+<p id="avatarMsg" class="muted small"></p>
+
+<hr style="border-color:#354466;margin:22px 0">
+
+<h2>🖼️ Personaje para otro jugador</h2>
+<p class="muted small">Sube una imagen y su nombre. Se asignará aleatoriamente a otro jugador al comenzar.</p>
 
 <label>Nombre del personaje</label>
 <input id="charName" maxlength="32" placeholder="Ej. El fantasma">
 
-<label>Imagen del personaje</label>
+<label style="display:block;margin-top:10px">Imagen</label>
 <input id="charImage" type="file" accept="image/*">
 
-<button id="addCardBtn" style="margin-top:12px">
-Guardar personaje
-</button>
-
+<button id="addCardBtn" style="margin-top:12px">Guardar personaje</button>
 <p id="cardMsg" class="muted small"></p>
 
-<button id="startBtn" disabled style="width:100%;margin-top:15px">
-EMPEZAR PARTIDA
-</button>
+<div id="hostStart">
+<button id="startBtn" disabled style="width:100%;margin-top:12px">EMPEZAR PARTIDA</button>
+</div>
 
-<p class="muted small">
-Todos los jugadores deben subir un personaje.
-Nadie verá las asignaciones hasta que empiece la partida.
-</p>
-
+<p id="lobbyInfo" class="muted small"></p>
 </section>
 
-<!-- PARTIDA -->
 <section id="game" class="panel hidden">
-
 <div class="topline">
 <div>
-<div class="muted small">RONDA</div>
-<h2 id="roundNumber">1</h2>
+<div class="muted small">TIEMPO DE TURNO</div>
+<div class="timer" id="timer">60</div>
 </div>
-
 <div style="text-align:right">
-<div class="muted small">TIEMPO RESTANTE</div>
-<div id="timer" class="timer">50</div>
+<div class="muted small">TURNO DE</div>
+<h2 id="turnName">—</h2>
 </div>
 </div>
 
-<div id="gameMsg" class="status">
-¡Preparados!
-</div>
+<div id="gameMsg" class="status"></div>
 
-<h2>Personajes</h2>
-<p class="muted small">
-Observa los personajes de los demás jugadores.
-El tuyo está oculto.
-</p>
-
+<h2>👥 Jugadores</h2>
+<p class="muted small">Tu avatar es visible, pero tu personaje secreto no.</p>
 <div id="gamePlayers" class="players"></div>
 
-<div id="guessArea" class="panel hidden">
-<h2>¡Tu turno!</h2>
-<p>¿Qué personaje te ha tocado?</p>
-
-<input id="guessInput" maxlength="32"
-placeholder="Escribe el nombre del personaje">
-
-<button id="guessBtn" style="width:100%;margin-top:10px">
-ADIVINAR
-</button>
-</div>
-
-<div id="waitingArea" class="status hidden">
-No es tu turno. ¡Observa las pistas y prepara tu respuesta!
-</div>
-
+<!-- APARTADO SEPARADO DE ADIVINANZA -->
+<section id="guessArea" class="panel hidden">
+<h2>🔎 Adivina tu personaje</h2>
+<p>Escribe el nombre del personaje que crees que te han asignado.</p>
+<input id="guessInput" maxlength="32" placeholder="¿Quién eres?">
+<button id="guessBtn" style="width:100%;margin-top:10px">COMPROBAR RESPUESTA</button>
+<p class="muted small">Si fallas, pierdes el turno. ¡Cuidado con el tiempo!</p>
 </section>
 
-<!-- LIBRETA -->
+<div id="waitingArea" class="status hidden">
+Espera tu turno. Puedes observar los personajes de los demás.
+</div>
+
+<section id="finishedArea" class="panel hidden">
+<h2 id="finishTitle">Partida terminada</h2>
+<p id="finishText"></p>
+<button id="newGameBtn" class="hidden">🔄 NUEVA PARTIDA</button>
+<p id="hostWait" class="muted small"></p>
+</section>
+</section>
+
 <section class="panel">
 <div class="topline">
 <h2>📓 Mi libreta</h2>
 <button id="clearNotes" class="secondary">Borrar</button>
 </div>
-
-<p class="muted small">
-Tus notas son privadas y se guardan en este dispositivo.
-</p>
-
-<textarea id="notes" class="note"
-placeholder="Escribe tus pistas, sospechas y notas..."></textarea>
+<p class="muted small">Notas privadas guardadas en tu navegador.</p>
+<textarea id="notes" class="note" placeholder="Escribe pistas y sospechas..."></textarea>
 </section>
 
 </main>
 
 <script src="/socket.io/socket.io.js"></script>
-
 <script>
 const socket = io();
-
 const $ = id => document.getElementById(id);
 
 let room = null;
 let myId = null;
 let timerLoop = null;
+let drawing = false;
+let lastPoint = null;
 
-function show(section){
- ["home","lobby","game"].forEach(id=>{
-  $(id).classList.toggle("hidden",id!==section);
- });
+function show(id) {
+    ["home","lobby","game"].forEach(x =>
+        $(x).classList.toggle("hidden",x!==id)
+    );
 }
 
-function playerName(){
- return $("playerName").value.trim() || "Jugador";
+function playerName() {
+    return $("playerName").value.trim() || "Jugador";
 }
 
-function escapeHTML(value){
- return String(value).replace(/[&<>"']/g,c=>({
-  "&":"&amp;",
-  "<":"&lt;",
-  ">":"&gt;",
-  '"':"&quot;",
-  "'":"&#39;"
- }[c]));
-}
-
-function updateRoom(data){
- room=data;
-
- if(room.started){
-  renderGame();
- }else{
-  show("lobby");
-  renderLobby();
- }
+function esc(value) {
+    return String(value).replace(/[&<>"']/g,c=>({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[c]));
 }
 
 socket.on("connect",()=>{
- myId=socket.id;
+    myId=socket.id;
 });
 
 socket.on("room:update",data=>{
- updateRoom(data);
+    room=data;
+
+    if(room.started || room.finished) {
+        show("game");
+        renderGame();
+    } else {
+        show("lobby");
+        renderLobby();
+    }
 });
 
 // CREAR SALA
 $("createBtn").onclick=()=>{
- socket.emit("room:create",{
-  name:playerName()
- },result=>{
-  if(!result.ok){
-   $("homeMsg").textContent=result.error;
-   return;
-  }
-
-  myId=socket.id;
-  $("homeMsg").textContent="";
- });
+    socket.emit("room:create",{name:playerName()},result=>{
+        if(!result.ok) {
+            $("homeMsg").textContent=result.error;
+            return;
+        }
+        myId=socket.id;
+        $("homeMsg").textContent="Sala creada.";
+    });
 };
 
 // UNIRSE
 $("joinBtn").onclick=()=>{
- socket.emit("room:join",{
-  name:playerName(),
-  code:$("roomCode").value.trim().toUpperCase()
- },result=>{
-  if(!result.ok){
-   $("homeMsg").textContent=result.error;
-  }else{
-   myId=socket.id;
-   $("homeMsg").textContent="";
-  }
- });
+    socket.emit("room:join",{
+        name:playerName(),
+        code:$("roomCode").value.trim().toUpperCase()
+    },result=>{
+        if(!result.ok) {
+            $("homeMsg").textContent=result.error;
+            return;
+        }
+        myId=socket.id;
+        $("homeMsg").textContent="";
+    });
 };
 
-// COPIAR CÓDIGO
 $("copyBtn").onclick=()=>{
- if(room){
-  navigator.clipboard?.writeText(room.code);
- }
+    if(room) navigator.clipboard?.writeText(room.code);
 };
 
-// SUBIR PERSONAJE
+// EDITOR DE DIBUJO
+const canvas=$("drawCanvas");
+const ctx=canvas.getContext("2d");
+
+function resetCanvas() {
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+resetCanvas();
+
+function point(e) {
+    const rect=canvas.getBoundingClientRect();
+    return {
+        x:(e.clientX-rect.left)*canvas.width/rect.width,
+        y:(e.clientY-rect.top)*canvas.height/rect.height
+    };
+}
+
+canvas.addEventListener("pointerdown",e=>{
+    drawing=true;
+    lastPoint=point(e);
+    canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove",e=>{
+    if(!drawing)return;
+
+    const p=point(e);
+
+    ctx.beginPath();
+    ctx.moveTo(lastPoint.x,lastPoint.y);
+    ctx.lineTo(p.x,p.y);
+    ctx.strokeStyle=$("brushColor").value;
+    ctx.lineWidth=Number($("brushSize").value);
+    ctx.lineCap="round";
+    ctx.lineJoin="round";
+    ctx.stroke();
+
+    lastPoint=p;
+});
+
+function stopDrawing(){
+    drawing=false;
+    lastPoint=null;
+}
+canvas.addEventListener("pointerup",stopDrawing);
+canvas.addEventListener("pointercancel",stopDrawing);
+
+$("clearCanvas").onclick=resetCanvas;
+
+$("saveAvatar").onclick=()=>{
+    const image=canvas.toDataURL("image/png");
+
+    socket.emit("avatar:save",{image},result=>{
+        $("avatarMsg").textContent=result.ok
+            ?"¡Avatar guardado!"
+            :result.error;
+    });
+};
+
+// SUBIR PERSONAJE PARA ADIVINAR
 $("addCardBtn").onclick=async()=>{
- const file=$("charImage").files[0];
- const name=$("charName").value.trim();
+    const file=$("charImage").files[0];
+    const name=$("charName").value.trim();
 
- if(!name || !file){
-  $("cardMsg").textContent="Añade un nombre y una imagen.";
-  return;
- }
+    if(!name || !file) {
+        $("cardMsg").textContent="Añade un nombre y una imagen.";
+        return;
+    }
 
- if(!file.type.startsWith("image/")){
-  $("cardMsg").textContent="Selecciona una imagen válida.";
-  return;
- }
+    if(!file.type.startsWith("image/")) {
+        $("cardMsg").textContent="Selecciona una imagen válida.";
+        return;
+    }
 
- if(file.size>2*1024*1024){
-  $("cardMsg").textContent="La imagen debe pesar menos de 2 MB.";
-  return;
- }
+    if(file.size>2*1024*1024) {
+        $("cardMsg").textContent="La imagen debe pesar menos de 2 MB.";
+        return;
+    }
 
- const image=await new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>resolve(reader.result);
-  reader.onerror=reject;
-  reader.readAsDataURL(file);
- });
+    const image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=reject;
+        reader.readAsDataURL(file);
+    });
 
- socket.emit("card:add",{
-  name,
-  image
- },result=>{
-  $("cardMsg").textContent=result.ok
-   ?"¡Personaje guardado correctamente!"
-   :result.error;
+    socket.emit("card:add",{name,image},result=>{
+        $("cardMsg").textContent=result.ok
+            ?"¡Personaje guardado correctamente!"
+            :result.error;
 
-  if(result.ok){
-   $("charName").value="";
-   $("charImage").value="";
-  }
- });
+        if(result.ok) {
+            $("charName").value="";
+            $("charImage").value="";
+        }
+    });
 };
 
 // SALA
-function renderLobby(){
- if(!room)return;
+function renderLobby() {
+    if(!room)return;
 
- $("codeDisplay").textContent=room.code;
+    $("codeDisplay").textContent=room.code;
 
- $("playersLobby").innerHTML=room.players.map(player=>`
-  <div class="player">
-   <div style="font-size:28px">👤</div>
-   <h3>${escapeHTML(player.name)}</h3>
-   <div class="muted small">
-    ${player.hasCard?"✓ Personaje listo":"Esperando personaje"}
-   </div>
-  </div>
- `).join("");
+    $("lobbyPlayers").innerHTML=room.players.map(p=>`
+        <div class="player">
+            ${p.avatar
+                ? `<img class="avatar" src="${p.avatar}" alt="Avatar">`
+                : `<div class="avatar" style="display:inline-flex;align-items:center;justify-content:center;font-size:35px">👤</div>`
+            }
+            <h3>${esc(p.name)}</h3>
+            <div class="muted small">
+                ${p.hasCard?"✓ Personaje listo":"Esperando personaje"}
+            </div>
+        </div>
+    `).join("");
 
- $("startBtn").disabled=
-  room.players.length<2 ||
-  room.cardsCount!==room.players.length;
+    const ready=room.players.length>=2 &&
+        room.cardsCount===room.players.length;
+
+    $("startBtn").disabled=!ready;
+    $("hostStart").classList.toggle("hidden",room.hostId!==socket.id);
+
+    $("lobbyInfo").textContent=
+        room.hostId===socket.id
+        ? "Eres el anfitrión. Puedes iniciar la partida cuando todos estén preparados."
+        : "Esperando a que el anfitrión inicie la partida.";
 }
 
-// EMPEZAR
 $("startBtn").onclick=()=>{
- socket.emit("game:start",result=>{
-  if(!result.ok){
-   $("cardMsg").textContent=result.error;
-  }
- });
+    socket.emit("game:start",result=>{
+        if(!result.ok) {
+            $("cardMsg").textContent=result.error;
+        }
+    });
 };
 
 // PARTIDA
-function renderGame(){
- if(!room)return;
+function renderGame() {
+    if(!room)return;
 
- show("game");
+    $("gameMsg").textContent=room.lastMessage || "";
 
- $("roundNumber").textContent=room.round;
- $("gameMsg").textContent=room.lastMessage || "";
+    const current=room.turnPlayerId===socket.id;
 
- const current=room.turnPlayerId===socket.id;
+    $("guessArea").classList.toggle("hidden",!room.started || !current);
+    $("waitingArea").classList.toggle("hidden",!room.started || current);
+    $("finishedArea").classList.toggle("hidden",!room.finished);
 
- $("guessArea").classList.toggle("hidden",!current);
- $("waitingArea").classList.toggle("hidden",current);
+    const player=room.players.find(p=>p.id===room.turnPlayerId);
+    $("turnName").textContent=room.finished
+        ? "Finalizado"
+        : player?.name || "—";
 
- $("gamePlayers").innerHTML=room.players.map(player=>{
+    $("gamePlayers").innerHTML=room.players.map(p=>{
+        let character="";
 
-  let characterHTML="";
+        if(p.isMe) {
+            character=`
+                <div class="mystery">❓<small>TU PERSONAJE</small></div>
+                <div class="character-name">IDENTIDAD OCULTA</div>
+            `;
+        } else if(p.character) {
+            character=`
+                <img class="character" src="${p.character.image}" alt="Personaje">
+                <div class="character-name">${esc(p.character.name)}</div>
+            `;
+        } else {
+            character=`
+                <div class="mystery">❔</div>
+                <div class="character-name">Sin asignar</div>
+            `;
+        }
 
-  if(player.isMe){
-   characterHTML=`
-    <div class="mystery">
-     ❓
-     <small>TU PERSONAJE</small>
-    </div>
-    <div class="character-name">IDENTIDAD OCULTA</div>
-   `;
-  }else if(player.character){
-   characterHTML=`
-    <img class="character"
-     src="${player.character.image}"
-     alt="Personaje">
-    <div class="character-name">
-     ${escapeHTML(player.character.name)}
-    </div>
-   `;
-  }else{
-   characterHTML=`
-    <div class="mystery">❔</div>
-    <div class="character-name">Oculto</div>
-   `;
-  }
+        return `
+            <div class="player">
+                ${p.avatar
+                    ? `<img class="avatar" src="${p.avatar}" alt="Avatar">`
+                    : `<div class="avatar" style="display:inline-flex;align-items:center;justify-content:center;font-size:35px">👤</div>`
+                }
+                <h3>${esc(p.name)} ${p.isMe?"(TÚ)":""}</h3>
+                ${character}
+            </div>
+        `;
+    }).join("");
 
-  return `
-   <div class="player">
-    <h3>${escapeHTML(player.name)}
-     ${player.isMe?"(TÚ)":""}
-    </h3>
-    ${characterHTML}
-   </div>
-  `;
- }).join("");
+    if(room.finished) {
+        clearInterval(timerLoop);
+        $("timer").textContent="—";
 
- updateTimer();
+        if(room.winner) {
+            const winner=room.players.find(p=>p.id===room.winner);
+            $("finishTitle").textContent="🏆 ¡Tenemos ganador!";
+            $("finishText").textContent=
+                (winner?.name || "Un jugador")+" ha adivinado su personaje.";
+        } else {
+            $("finishTitle").textContent="🤝 ¡Partida terminada!";
+            $("finishText").textContent="Nadie ha conseguido adivinar su personaje.";
+        }
+
+        const isHost=room.hostId===socket.id;
+        $("newGameBtn").classList.toggle("hidden",!isHost);
+        $("hostWait").textContent=isHost
+            ? "Puedes repartir nuevos personajes e iniciar otra partida."
+            : "Esperando a que el anfitrión inicie otra partida.";
+
+        return;
+    }
+
+    updateTimer();
 }
 
-// TEMPORIZADOR VISUAL
-function updateTimer(){
- clearInterval(timerLoop);
+// TEMPORIZADOR
+function updateTimer() {
+    clearInterval(timerLoop);
 
- function tick(){
-  if(!room || !room.started || !room.deadline){
-   $("timer").textContent="50";
-   return;
-  }
+    function tick() {
+        if(!room || !room.started || !room.deadline) {
+            $("timer").textContent="60";
+            return;
+        }
 
-  const remaining=Math.max(
-   0,
-   Math.ceil((room.deadline-Date.now())/1000)
-  );
+        const left=Math.max(
+            0,
+            Math.ceil((room.deadline-Date.now())/1000)
+        );
 
-  $("timer").textContent=remaining;
- }
+        $("timer").textContent=left;
+    }
 
- tick();
- timerLoop=setInterval(tick,200);
+    tick();
+    timerLoop=setInterval(tick,200);
 }
 
-// ADIVINAR
-function guess(){
- const value=$("guessInput").value.trim();
+// ADIVINANZA
+function guess() {
+    const value=$("guessInput").value.trim();
 
- if(!value)return;
+    if(!value)return;
 
- socket.emit("game:guess",{
-  guess:value
- },result=>{
-  if(!result.ok){
-   $("gameMsg").textContent=result.error;
-   return;
-  }
+    $("guessBtn").disabled=true;
 
-  $("guessInput").value="";
+    socket.emit("game:guess",{guess:value},result=>{
+        $("guessBtn").disabled=false;
 
-  $("gameMsg").textContent=result.correct
-   ?"¡Has acertado!"
-   :"¡Respuesta incorrecta! Pierdes el turno.";
- });
+        if(!result.ok) {
+            $("gameMsg").textContent=result.error;
+            return;
+        }
+
+        $("guessInput").value="";
+        $("gameMsg").textContent=result.correct
+            ?"¡Correcto!"
+            :"¡Incorrecto! Has perdido el turno.";
+    });
 }
 
 $("guessBtn").onclick=guess;
 
-$("guessInput").addEventListener("keydown",event=>{
- if(event.key==="Enter")guess();
+$("guessInput").addEventListener("keydown",e=>{
+    if(e.key==="Enter")guess();
 });
 
-// LIBRETA PRIVADA
-$("notes").value=
- localStorage.getItem("quienquien_notes") || "";
+// NUEVA PARTIDA: las asignaciones se vuelven a sortear
+$("newGameBtn").onclick=()=>{
+    socket.emit("game:start",result=>{
+        if(!result.ok) {
+            $("finishText").textContent=result.error;
+        }
+    });
+};
+
+// LIBRETA
+$("notes").value=localStorage.getItem("quienquien_notes")||"";
 
 $("notes").oninput=()=>{
- localStorage.setItem(
-  "quienquien_notes",
-  $("notes").value
- );
+    localStorage.setItem("quienquien_notes",$("notes").value);
 };
 
 $("clearNotes").onclick=()=>{
- if(confirm("¿Borrar todas tus notas?")){
-  $("notes").value="";
-  localStorage.removeItem("quienquien_notes");
- }
+    if(confirm("¿Borrar tus notas?")) {
+        $("notes").value="";
+        localStorage.removeItem("quienquien_notes");
+    }
 };
 </script>
-
 </body>
 </html>
