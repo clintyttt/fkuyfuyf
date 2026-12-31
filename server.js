@@ -851,10 +851,13 @@ io.on("connection",socket=>{
         reply({ok:true,amount:coins,targetName:target.id===socket.id?"ti mismo":target.name,profile:target.id===socket.id?profilePayload(targetProfile):undefined});
     });
 
-    socket.on("room:create",({name,mode},cb)=>{
+    socket.on("room:create",(payload={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        try{
+        const {name,mode}=payload||{};
         const ownProfile=getProfile(socket.data.profileId); if(ownProfile){ownProfile.publicName=String(name||"Jugador").slice(0,20);saveDatabase();}
         if(!socket.data.profileId)
-            return cb({ok:false,error:"Carga primero tu perfil."});
+            return reply({ok:false,error:"Carga primero tu perfil."});
 
         let code=makeCode();
 
@@ -899,10 +902,13 @@ io.on("connection",socket=>{
         socket.join(code);
         socket.data.room=code;
 
-        cb({ok:true,code});
+        reply({ok:true,code});
         sendStates(room);
+        }catch(error){
+            console.error("Error creando sala:",error);
+            reply({ok:false,error:"Ha ocurrido un error al crear la sala. Revisa la consola del servidor."});
+        }
     });
-
     socket.on("room:leave",(data,cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};
         const room=rooms.get(socket.data.room);
