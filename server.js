@@ -19,6 +19,26 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const rooms = new Map();
 
+const IMPOSTOR_CATEGORIES = {
+  "FNaF":["Freddy","Bonnie","Chica","Foxy","Golden Freddy","Puppet","Mangle","Springtrap"],
+  "Marcas":["Jaguar","Chanel","Apple","Samsung","NVIDIA","Nintendo","Adidas","LEGO"],
+  "Animales":["Cerdo","Perro","Gato","Calamar","Hipopótamo","Ajolote","Pingüino","Capibara"],
+  "Colores":["Azul","Rojo","Amarillo","Verde","Morado","Turquesa","Naranja","Rosa"],
+  "Series":["Peaky Blinders","JoJo's","Rick y Morty","Los Simpsons","Doraemon","Stranger Things","One Piece","Hora de Aventuras"],
+  "Videojuegos":["Minecraft","Roblox","Undertale","Deltarune","Portal","Terraria","Cuphead","Hollow Knight"],
+  "Comida":["Pizza","Sushi","Hamburguesa","Tacos","Paella","Croquetas","Ramen","Tortilla"],
+  "Países":["España","Japón","México","Brasil","Italia","Canadá","Egipto","Australia"],
+  "Objetos":["Paraguas","Mochila","Reloj","Linterna","Telescopio","Patinete","Llave","Auriculares"],
+  "Películas":["Shrek","Toy Story","Avatar","Cars","Jurassic Park","Coco","WALL·E","Harry Potter"],
+  "Deportes":["Fútbol","Baloncesto","Tenis","Natación","Ciclismo","Voleibol","Rugby","Atletismo"],
+  "Música":["Guitarra","Piano","Batería","Violín","Flauta","Saxofón","Arpa","Trompeta"]
+};
+function normalizeImpostorWord(v){return String(v||"").trim().toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function impostorPublicState(g,viewerId){return {phase:g.phase,deadline:g.deadline,round:g.round,alive:g.alive.map(id=>({id,name:g.names[id]})),votes:Object.keys(g.votes||{}).length,requiredVotes:g.alive.length,eliminated:g.eliminated||null,result:g.result||null,config:{impostors:g.config.impostors,talkSeconds:g.config.talkSeconds,voteSeconds:g.config.voteSeconds,hint:g.config.hint},myRole:g.roles[viewerId]||null,myWord:g.roles[viewerId]==="civil"?g.word:null,myCategory:g.roles[viewerId]==="impostor"&&g.config.hint?g.category:null,canGuess:g.roles[viewerId]==="impostor"&&g.alive.includes(viewerId),myVoted:!!g.votes[viewerId],chat:(g.chat||[]).slice(-60),players:g.players.map(p=>({id:p.id,name:p.name,alive:g.alive.includes(p.id),isMe:p.id===viewerId}))};}
+function finishImpostor(room,winner,message){const g=room.impostor;if(!g||g.phase==="finished")return;g.phase="finished";g.result=winner;g.deadline=null;room.started=false;room.finished=true;room.winner=winner;room.lastMessage=message;for(const p of room.players){const profile=getProfile(p.profileId);if(!profile)continue;profile.totalGames=(Number(profile.totalGames)||0)+1;if((winner==="impostores"&&g.roles[p.id]==="impostor")||(winner==="civiles"&&g.roles[p.id]==="civil")){profile.totalWins=(Number(profile.totalWins)||0)+1;profile.coins=(Number(profile.coins)||0)+50;} }saveDatabase();sendStates(room);}
+function beginImpostorVote(room){const g=room.impostor;if(!g||g.phase!=="talk")return;g.phase="vote";g.votes={};g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage="¡Se acabó la charla! Votad a quién queréis expulsar.";sendStates(room);}
+function resolveImpostorVote(room){const g=room.impostor;if(!g||g.phase!=="vote")return;const counts={};for(const target of Object.values(g.votes))if(g.alive.includes(target))counts[target]=(counts[target]||0)+1;const max=Math.max(0,...Object.values(counts));const leaders=Object.keys(counts).filter(id=>counts[id]===max);if(!max||leaders.length!==1){g.round++;g.phase="talk";g.votes={};g.deadline=Date.now()+g.config.talkSeconds*1000;room.lastMessage="¡Empate! Nadie ha sido expulsado. Vuelve la charla.";sendStates(room);return;}const out=leaders[0];g.alive=g.alive.filter(id=>id!==out);g.eliminated=g.names[out];const impostorCount=g.alive.filter(id=>g.roles[id]==="impostor").length;if(impostorCount===0){finishImpostor(room,"civiles",`${g.names[out]} era el último impostor. ¡Ganan los civiles! La palabra era ${g.word}.`);return;}if(impostorCount>=g.alive.length-impostorCount){finishImpostor(room,"impostores",`${g.names[out]} era civil. ¡Los impostores igualan o superan a los civiles y ganan! La palabra era ${g.word}.`);return;}g.phase="talk";g.votes={};g.deadline=Date.now()+g.config.talkSeconds*1000;room.lastMessage=`${g.names[out]} era civil. ¡La partida continúa!`;sendStates(room);}
+
 const SHOP_ITEMS = [
     {id:"sound_pop",name:"Pop!",description:"A funny pop sound.",category:"sounds",price:30,icon:"🔊"},
     {id:"sound_magic",name:"Magic",description:"A magical sound.",category:"sounds",price:60,icon:"✨"},
@@ -66,20 +86,20 @@ const SHOP_ITEMS = [
     {id:"profile_avatar_custom",name:"Foto de perfil personalizada",description:"Desbloquea la opción de guardar una imagen como tu foto de perfil.",category:"profile",price:900,icon:"🖼️"},
 
     // Semillas del huerto. Se pueden comprar repetidamente.
-    {id:"seed_carrot",name:"Semillas de zanahoria",description:"Crece en 30 segundos. Venta: 55 Gastersitos.",category:"seeds",price:8,icon:"🥕",crop:"carrot"},
-    {id:"seed_tomato",name:"Semillas de tomate",description:"Crece en 60 segundos. Venta: 120 Gastersitos.",category:"seeds",price:18,icon:"🍅",crop:"tomato"},
-    {id:"seed_pumpkin",name:"Semillas de calabaza",description:"Crece en 120 segundos. Venta: 260 Gastersitos.",category:"seeds",price:40,icon:"🎃",crop:"pumpkin"},
-    {id:"seed_crystal",name:"Semillas mágicas",description:"Crece en 240 segundos. Venta: 600 Gastersitos.",category:"seeds",price:90,icon:"💎",crop:"crystal"}
+    {id:"seed_carrot",name:"Semillas de zanahoria",description:"Crece en 30 segundos. Venta: 18 Gastersitos.",category:"seeds",price:8,icon:"🥕",crop:"carrot"},
+    {id:"seed_tomato",name:"Semillas de tomate",description:"Crece en 60 segundos. Venta: 42 Gastersitos.",category:"seeds",price:18,icon:"🍅",crop:"tomato"},
+    {id:"seed_pumpkin",name:"Semillas de calabaza",description:"Crece en 120 segundos. Venta: 100 Gastersitos.",category:"seeds",price:40,icon:"🎃",crop:"pumpkin"},
+    {id:"seed_crystal",name:"Semillas mágicas",description:"Crece en 240 segundos. Venta: 250 Gastersitos.",category:"seeds",price:90,icon:"💎",crop:"crystal"}
 ];
 
 // La tienda tiene precios más altos en esta versión.
 for (const item of SHOP_ITEMS) item.price = Math.round(item.price * 4);
 
 const CROPS = {
-    carrot:{name:"Zanahoria",icon:"🥕",growMs:30_000,sell:55},
-    tomato:{name:"Tomate",icon:"🍅",growMs:60_000,sell:120},
-    pumpkin:{name:"Calabaza",icon:"🎃",growMs:120_000,sell:260},
-    crystal:{name:"Fruta mágica",icon:"💎",growMs:240_000,sell:600}
+    carrot:{name:"Zanahoria",icon:"🥕",growMs:30_000,sell:18},
+    tomato:{name:"Tomate",icon:"🍅",growMs:60_000,sell:42},
+    pumpkin:{name:"Calabaza",icon:"🎃",growMs:120_000,sell:100},
+    crystal:{name:"Fruta mágica",icon:"💎",growMs:240_000,sell:250}
 };
 const GARDEN_PLOTS = 6;
 
@@ -470,6 +490,8 @@ function sendStates(room) {
                 gartic:room.gartic?garticViewFor(room,viewer.id):null,
                 escribillo:room.escribillo?escribilloViewFor(room,viewer.id):null,
                 stop:room.stop?stopViewFor(room,viewer.id):null,
+                impostor:room.impostor?impostorPublicState(room.impostor,viewer.id):null,
+                impostorConfig:room.impostorConfig||{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
                 players:visiblePlayers,
                 hostId:room.hostId,
                 started:room.started,
@@ -605,7 +627,7 @@ io.on("connection",socket=>{
     socket.on("water:drink",({},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);
         if(!profile)return reply({ok:false,error:"Perfil no disponible."});
-        const now=Date.now();if(now-(socket.data.lastWaterCup||0)<30000)return reply({ok:false,error:"Este vaso virtual ya está registrado. Espera 30 segundos para el siguiente."});
+        const now=Date.now();if(now-(socket.data.lastWaterCup||0)<500)return reply({ok:false,error:"Espera un momento antes del siguiente vaso."});
         socket.data.lastWaterCup=now;profile.coins+=1;profile.waterCups=(profile.waterCups||0)+1;saveDatabase();
         reply({ok:true,reward:1,profile:profilePayload(profile)});
     });
@@ -844,9 +866,11 @@ io.on("connection",socket=>{
 
         const room={
             code,
-            mode:["gartic","escribillo","stop"].includes(mode)?mode:"who",
+            mode:["gartic","escribillo","stop","impostor"].includes(mode)?mode:"who",
             stopConfig:{categories:["Nombre","Animal","País o ciudad","Comida","Objeto","Profesión","Marca","Personaje","Película o serie"],seconds:90,totalRounds:3},
             stop:null,
+            impostorConfig:{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
+            impostor:null,
             escribilloConfig:{words:[],drawSeconds:75,clueCount:3,totalRounds:3},
             escribillo:null,
             garticMode:"normal",
@@ -997,6 +1021,7 @@ io.on("connection",socket=>{
         room.finished=false;
         room.gartic=null;
         room.stop=null;
+        room.impostor=null;
         room.winner=null;
         room.turnIndex=0;
         room.deadline=null;
@@ -1076,6 +1101,14 @@ io.on("connection",socket=>{
     socket.on("escribillo:guess",({guess}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="draw"||e.drawerId===socket.id)return reply({ok:false,error:"No puedes adivinar ahora."});if(e.guessed.some(x=>x.playerId===socket.id))return reply({ok:false,error:"Ya has acertado."});const clean=String(guess||"").trim().slice(0,80);if(!clean)return reply({ok:false,error:"Escribe un intento."});const correct=clean.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"")===e.word.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");e.attempts=e.attempts||[];e.attempts.push({playerId:socket.id,guess:clean,correct,time:Date.now()});if(!correct){sendStates(room);return reply({ok:false,error:"No es correcto. ¡Sigue intentando!"});}const elapsed=Math.max(0,e.drawSeconds*1000-(e.deadline-Date.now()));const points=Math.max(10,100-Math.floor(elapsed/1000)*2);e.guessed.push({playerId:socket.id,time:elapsed});e.scores[socket.id]=(e.scores[socket.id]||0)+points;if(!e.bonusAwarded){e.scores[e.drawerId]=(e.scores[e.drawerId]||0)+25;e.bonusAwarded=true;}if(e.guessed.length>=room.players.length-1){e.phase="vote";e.deadline=Date.now()+15000;}sendStates(room);reply({ok:true,points});});
     socket.on("escribillo:vote",({vote}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="vote"||e.drawerId===socket.id)return reply({ok:false,error:"No puedes votar ahora."});if(e.votes[socket.id])return reply({ok:false,error:"Ya has votado."});const v=Number(vote);if(![-1,1].includes(v))return reply({ok:false,error:"Voto no válido."});e.votes[socket.id]=v;e.scores[e.drawerId]=(e.scores[e.drawerId]||0)+v*5;if(Object.keys(e.votes).length>=room.players.length-1)advanceEscribillo(room);sendStates(room);reply({ok:true});});
 
+    socket.on("impostor:config",({impostors,talkSeconds,voteSeconds,hint,category}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="impostor"||room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede configurar Impostor."});if(room.started)return reply({ok:false,error:"La partida ya ha empezado."});const n=Math.max(1,Math.min(3,Number(impostors)||1));if(n>=room.players.length)return reply({ok:false,error:"Tiene que quedar al menos un civil."});const cat=String(category||"Todas");if(cat!=="Todas"&&!IMPOSTOR_CATEGORIES[cat])return reply({ok:false,error:"Categoría no válida."});room.impostorConfig={impostors:n,talkSeconds:Math.max(20,Math.min(300,Number(talkSeconds)||90)),voteSeconds:Math.max(10,Math.min(120,Number(voteSeconds)||30)),hint:!!hint,category:cat};sendStates(room);reply({ok:true});});
+
+    socket.on("impostor:chat",({message}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.impostor;if(!room?.started||room.mode!=="impostor"||!g||g.phase!=="talk")return reply({ok:false,error:"El chat solo está disponible durante la charla."});if(!g.alive.includes(socket.id))return reply({ok:false,error:"Ya no estás en la partida."});const clean=String(message||"").trim().slice(0,200);if(!clean)return reply({ok:false,error:"Escribe un mensaje."});g.chat=g.chat||[];g.chat.push({playerId:socket.id,name:g.names[socket.id],message:clean,at:Date.now()});if(g.chat.length>100)g.chat=g.chat.slice(-100);sendStates(room);reply({ok:true});});
+
+    socket.on("impostor:vote",({targetId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.impostor;if(!room?.started||room.mode!=="impostor"||!g||g.phase!=="vote")return reply({ok:false,error:"Ahora no es momento de votar."});if(!g.alive.includes(socket.id))return reply({ok:false,error:"Ya no estás en la partida."});if(g.votes[socket.id])return reply({ok:false,error:"Ya has votado."});if(!g.alive.includes(targetId)||targetId===socket.id)return reply({ok:false,error:"Elige a otro jugador que siga en partida."});g.votes[socket.id]=targetId;if(g.alive.every(id=>g.votes[id]))resolveImpostorVote(room);else sendStates(room);reply({ok:true});});
+
+    socket.on("impostor:guess",({word}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.impostor;if(!room?.started||room.mode!=="impostor"||!g||g.phase==="finished"||g.roles[socket.id]!=="impostor"||!g.alive.includes(socket.id))return reply({ok:false,error:"No puedes intentar adivinar ahora."});const attempt=String(word||"").trim().slice(0,80);if(!attempt)return reply({ok:false,error:"Escribe una palabra."});if(normalizeImpostorWord(attempt)===normalizeImpostorWord(g.word)){finishImpostor(room,"impostores",`¡El impostor ${g.names[socket.id]} ha descubierto la palabra ${g.word}! ¡Ganan los impostores!`);reply({ok:true,correct:true});}else{reply({ok:false,error:"No es esa palabra. ¡Sigue disimulando!"});} });
+
     socket.on("game:start",cb=>{
         const room=rooms.get(socket.data.room);
 
@@ -1091,6 +1124,18 @@ io.on("connection",socket=>{
 
         if(room.players.length<2)
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
+
+        if(room.mode==="impostor"){
+            const cfg=room.impostorConfig||{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"};
+            if(room.players.length<3)return cb({ok:false,error:"Impostor necesita al menos 3 jugadores."});
+            const max=Math.min(3,room.players.length-1),count=Math.max(1,Math.min(max,Number(cfg.impostors)||1));
+            const categories=cfg.category==="Todas"?Object.keys(IMPOSTOR_CATEGORIES):[cfg.category];
+            const category=categories[Math.floor(Math.random()*categories.length)];const words=IMPOSTOR_CATEGORIES[category];const word=words[Math.floor(Math.random()*words.length)];
+            const ids=shuffle(room.players.map(p=>p.id));const roles={};ids.forEach((id,index)=>roles[id]=index<count?"impostor":"civil");
+            room.started=true;room.finished=false;room.winner=null;room.round=1;room.deadline=null;
+            room.impostor={phase:"talk",round:1,word,category,roles,players:room.players.map(p=>({id:p.id,name:p.name})),names:Object.fromEntries(room.players.map(p=>[p.id,p.name])),alive:room.players.map(p=>p.id),votes:{},chat:[],eliminated:null,result:null,config:{impostors:count,talkSeconds:Math.max(20,Math.min(300,Number(cfg.talkSeconds)||90)),voteSeconds:Math.max(10,Math.min(120,Number(cfg.voteSeconds)||30)),hint:!!cfg.hint},deadline:Date.now()+Math.max(20,Math.min(300,Number(cfg.talkSeconds)||90))*1000};
+            room.lastMessage="¡Impostor ha comenzado! Haced preguntas para descubrir quién no conoce la palabra.";cb({ok:true});sendStates(room);return;
+        }
 
         if(room.mode==="stop"){
             const cfg=room.stopConfig||{};if(!cfg.categories?.length)return cb({ok:false,error:"Configura al menos una categoría."});
@@ -1303,7 +1348,8 @@ io.on("connection",socket=>{
 
 setInterval(()=>{
     for(const room of rooms.values()) {
-        if(room.started&&room.mode==="stop"&&room.stop?.phase==="write"&&room.stop.deadline&&Date.now()>=room.stop.deadline){beginStopReview(room,"el tiempo");}
+        if(room.started&&room.mode==="impostor"&&room.impostor?.deadline&&Date.now()>=room.impostor.deadline){if(room.impostor.phase==="talk")beginImpostorVote(room);else if(room.impostor.phase==="vote")resolveImpostorVote(room);}
+        else if(room.started&&room.mode==="stop"&&room.stop?.phase==="write"&&room.stop.deadline&&Date.now()>=room.stop.deadline){beginStopReview(room,"el tiempo");}
         else if(room.started&&room.mode==="stop"&&room.stop?.phase==="review"&&room.stop.reviewIndex<(room.stop.reviewItems||[]).length){const g=room.stop;if(Date.now()-(g.reviewStartedAt||0)>20000){advanceStopReview(room);} }
         else if(room.started&&room.mode==="escribillo"&&room.escribillo?.deadline&&Date.now()>=room.escribillo.deadline){const e=room.escribillo;if(e.phase==="draw"){e.phase="vote";e.deadline=Date.now()+15000;room.lastMessage=`¡Tiempo! La palabra era ${e.word}. Votad el dibujo.`;}else if(e.phase==="vote"){advanceEscribillo(room);}sendStates(room);
         } else if(room.started&&room.mode==="gartic"&&room.gartic?.deadline&&Date.now()>=room.gartic.deadline+1500){
