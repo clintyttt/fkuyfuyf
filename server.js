@@ -66,20 +66,20 @@ const SHOP_ITEMS = [
     {id:"profile_avatar_custom",name:"Foto de perfil personalizada",description:"Desbloquea la opción de guardar una imagen como tu foto de perfil.",category:"profile",price:900,icon:"🖼️"},
 
     // Semillas del huerto. Se pueden comprar repetidamente.
-    {id:"seed_carrot",name:"Semillas de zanahoria",description:"Crece en 30 segundos. Venta: 18 Gastersitos.",category:"seeds",price:8,icon:"🥕",crop:"carrot"},
-    {id:"seed_tomato",name:"Semillas de tomate",description:"Crece en 60 segundos. Venta: 42 Gastersitos.",category:"seeds",price:18,icon:"🍅",crop:"tomato"},
-    {id:"seed_pumpkin",name:"Semillas de calabaza",description:"Crece en 120 segundos. Venta: 100 Gastersitos.",category:"seeds",price:40,icon:"🎃",crop:"pumpkin"},
-    {id:"seed_crystal",name:"Semillas mágicas",description:"Crece en 240 segundos. Venta: 250 Gastersitos.",category:"seeds",price:90,icon:"💎",crop:"crystal"}
+    {id:"seed_carrot",name:"Semillas de zanahoria",description:"Crece en 30 segundos. Venta: 55 Gastersitos.",category:"seeds",price:8,icon:"🥕",crop:"carrot"},
+    {id:"seed_tomato",name:"Semillas de tomate",description:"Crece en 60 segundos. Venta: 120 Gastersitos.",category:"seeds",price:18,icon:"🍅",crop:"tomato"},
+    {id:"seed_pumpkin",name:"Semillas de calabaza",description:"Crece en 120 segundos. Venta: 260 Gastersitos.",category:"seeds",price:40,icon:"🎃",crop:"pumpkin"},
+    {id:"seed_crystal",name:"Semillas mágicas",description:"Crece en 240 segundos. Venta: 600 Gastersitos.",category:"seeds",price:90,icon:"💎",crop:"crystal"}
 ];
 
 // La tienda tiene precios más altos en esta versión.
 for (const item of SHOP_ITEMS) item.price = Math.round(item.price * 4);
 
 const CROPS = {
-    carrot:{name:"Zanahoria",icon:"🥕",growMs:30_000,sell:18},
-    tomato:{name:"Tomate",icon:"🍅",growMs:60_000,sell:42},
-    pumpkin:{name:"Calabaza",icon:"🎃",growMs:120_000,sell:100},
-    crystal:{name:"Fruta mágica",icon:"💎",growMs:240_000,sell:250}
+    carrot:{name:"Zanahoria",icon:"🥕",growMs:30_000,sell:55},
+    tomato:{name:"Tomate",icon:"🍅",growMs:60_000,sell:120},
+    pumpkin:{name:"Calabaza",icon:"🎃",growMs:120_000,sell:260},
+    crystal:{name:"Fruta mágica",icon:"💎",growMs:240_000,sell:600}
 };
 const GARDEN_PLOTS = 6;
 
@@ -141,7 +141,8 @@ function getProfile(id) {
             totalClicks:0,
             achievements:[],
             seeds:{carrot:0,tomato:0,pumpkin:0,crystal:0},
-            garden:Array.from({length:GARDEN_PLOTS},()=>null)
+            garden:Array.from({length:GARDEN_PLOTS},()=>null),
+            fishGallery:[], waterCups:0
         };
     }
 
@@ -162,6 +163,8 @@ function getProfile(id) {
     p.garden = Array.isArray(p.garden) ? p.garden : [];
     while (p.garden.length < GARDEN_PLOTS) p.garden.push(null);
     p.garden = p.garden.slice(0,GARDEN_PLOTS);
+    p.fishGallery = Array.isArray(p.fishGallery) ? p.fishGallery.slice(-100) : [];
+    p.waterCups = Math.max(0, Math.floor(Number(p.waterCups)||0));
 
     return p;
 }
@@ -180,6 +183,8 @@ function profilePayload(p) {
         achievements:p.achievements,
         seeds:p.seeds,
         garden:p.garden,
+        fishGallery:p.fishGallery,
+        waterCups:p.waterCups,
         catalog:SHOP_ITEMS,
         achievementCatalog:ACHIEVEMENTS
     };
@@ -597,6 +602,39 @@ io.on("connection",socket=>{
         const gifts={star:8,heart:12,balloon:16,plush:25};const reward=gifts[String(giftId)]||8;socket.data.lastPuppetGift=now;profile.coins+=reward;saveDatabase();reply({ok:true,reward,profile:profilePayload(profile)});
     });
 
+    socket.on("water:drink",({},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);
+        if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        const now=Date.now();if(now-(socket.data.lastWaterCup||0)<30000)return reply({ok:false,error:"Este vaso virtual ya está registrado. Espera 30 segundos para el siguiente."});
+        socket.data.lastWaterCup=now;profile.coins+=1;profile.waterCups=(profile.waterCups||0)+1;saveDatabase();
+        reply({ok:true,reward:1,profile:profilePayload(profile)});
+    });
+
+    socket.on("fishing:catch",({},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);
+        if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        const now=Date.now();if(now-(socket.data.lastFishCatch||0)<1800)return reply({ok:false,error:"Espera a que pique otro pez."});
+        socket.data.lastFishCatch=now;
+        const fishTable=[
+            {id:"minnow",name:"Pececillo",emoji:"🐟",rarity:"Común"},{id:"carp",name:"Carpa",emoji:"🐠",rarity:"Común"},
+            {id:"puffer",name:"Pez globo",emoji:"🐡",rarity:"Poco común"},{id:"crab",name:"Cangrejo",emoji:"🦀",rarity:"Poco común"},
+            {id:"squid",name:"Calamar",emoji:"🦑",rarity:"Raro"},{id:"tropical",name:"Pez tropical",emoji:"🐠",rarity:"Raro"},
+            {id:"golden",name:"Pez dorado",emoji:"🐟",rarity:"Épico"},{id:"shark",name:"Mini tiburón",emoji:"🦈",rarity:"Legendario"}
+        ];
+        const roll=Math.random();const fish=roll<.48?fishTable[Math.floor(Math.random()*2)]:roll<.76?fishTable[2+Math.floor(Math.random()*2)]:roll<.94?fishTable[4+Math.floor(Math.random()*2)]:roll<.99?fishTable[6]:fishTable[7];
+        const caught={...fish,caughtAt:now};profile.fishGallery.push(caught);profile.fishGallery=profile.fishGallery.slice(-100);saveDatabase();
+        reply({ok:true,fish,profile:profilePayload(profile)});
+    });
+
+    socket.on("fishing:gallery:get",({},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const entries=Object.entries(database.profiles||{}).map(([id,p])=>({
+            owner:id===socket.data.profileId?"Tu galería":"Pescador "+id.slice(0,5),
+            fish:Array.isArray(p.fishGallery)?p.fishGallery.slice(-30):[]
+        })).filter(x=>x.fish.length).slice(0,50);
+        reply({ok:true,galleries:entries});
+    });
+
     socket.on("clicker:claim",({clicks},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};
         const profile = getProfile(socket.data.profileId);
@@ -898,25 +936,22 @@ io.on("connection",socket=>{
         sendStates(room);cb({ok:true});
     });
 
-    socket.on("avatar:save",({image},cb)=>{
+    socket.on("avatar:save",({image,sourceType="drawing"}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
         const room=rooms.get(socket.data.room);
         const profile=getProfile(socket.data.profileId);
-        if(!profile || !profile.inventory.includes("profile_avatar_custom"))
-            return cb({ok:false,error:"Primero compra Foto de perfil personalizada en la tienda."});
+        if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        if(sourceType==="upload" && !profile.inventory.includes("profile_avatar_custom"))
+            return reply({ok:false,error:"Para subir una imagen tienes que comprar Foto de perfil personalizada en la tienda."});
         if(!image || typeof image!=="string" || !image.startsWith("data:image/png;base64,") || image.length>3e6)
-            return cb({ok:false,error:"Imagen no válida."});
+            return reply({ok:false,error:"Imagen no válida."});
         profile.avatar=image;
-        if(room){
-            const player=room.players.find(p=>p.id===socket.id);
-            if(player)player.avatar=image;
-            if(!room.started)sendStates(room);
-        }
+        if(room){const player=room.players.find(p=>p.id===socket.id);if(player)player.avatar=image;if(!room.started)sendStates(room);}
         const achievement=unlockAchievement(profile,"avatar");
         saveDatabase();
-        cb({ok:true,profile:profilePayload(profile)});
+        reply({ok:true,profile:profilePayload(profile)});
         if(achievement)socket.emit("achievement:unlocked",{achievement,coins:profile.coins});
-        cb({ok:true});
-    });
+    });;
 
     socket.on("card:add",({name,image},cb)=>{
         const room=rooms.get(socket.data.room);
