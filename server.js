@@ -63,6 +63,8 @@ const SHOP_ITEMS = [
     {id:"frame_neon",name:"Neon Frame",description:"A bright arcade frame.",category:"frames",price:180,icon:"💡"},
     {id:"frame_void",name:"Void Frame",description:"A frame from the void.",category:"frames",price:220,icon:"🕳️"},
 
+    {id:"profile_avatar_custom",name:"Foto de perfil personalizada",description:"Desbloquea la opción de guardar una imagen como tu foto de perfil.",category:"profile",price:900,icon:"🖼️"},
+
     // Semillas del huerto. Se pueden comprar repetidamente.
     {id:"seed_carrot",name:"Semillas de zanahoria",description:"Crece en 30 segundos. Venta: 18 Gastersitos.",category:"seeds",price:8,icon:"🥕",crop:"carrot"},
     {id:"seed_tomato",name:"Semillas de tomate",description:"Crece en 60 segundos. Venta: 42 Gastersitos.",category:"seeds",price:18,icon:"🍅",crop:"tomato"},
@@ -131,6 +133,7 @@ function getProfile(id) {
         database.profiles[id] = {
             coins:0,
             inventory:[],
+            avatar:null,
             equipped:{sound:null,frame:null,sticker:null},
             totalWins:0,
             totalGames:0,
@@ -146,6 +149,7 @@ function getProfile(id) {
 
     p.coins = Math.max(0,Number(p.coins)||0);
     p.inventory = Array.isArray(p.inventory)?p.inventory:[];
+    p.avatar = typeof p.avatar === "string" && p.avatar.length <= 3e6 ? p.avatar : null;
     p.achievements = Array.isArray(p.achievements)?p.achievements:[];
     p.equipped = p.equipped || {sound:null,frame:null,sticker:null};
     p.totalWins = Number(p.totalWins)||0;
@@ -166,6 +170,7 @@ function profilePayload(p) {
     return {
         coins:p.coins,
         inventory:p.inventory,
+        avatar:p.avatar||null,
         equipped:p.equipped,
         totalWins:p.totalWins,
         totalGames:p.totalGames,
@@ -814,7 +819,7 @@ io.on("connection",socket=>{
                 id:socket.id,
                 profileId:socket.data.profileId,
                 name:String(name||"Jugador").slice(0,20),
-                avatar:null
+                avatar:getProfile(socket.data.profileId)?.avatar||null
             }],
             cards:{},
             assignments:{},
@@ -873,7 +878,7 @@ io.on("connection",socket=>{
             id:socket.id,
             profileId:socket.data.profileId,
             name:playerName,
-            avatar:null
+            avatar:getProfile(socket.data.profileId)?.avatar||null
         });
 
         socket.join(room.code);
@@ -895,29 +900,21 @@ io.on("connection",socket=>{
 
     socket.on("avatar:save",({image},cb)=>{
         const room=rooms.get(socket.data.room);
-
-        if(!room||room.started)
-            return cb({ok:false,error:"No puedes cambiar el avatar ahora."});
-
-        const player=room.players.find(p=>p.id===socket.id);
-
-        if(!player||!image||image.length>3e6)
+        const profile=getProfile(socket.data.profileId);
+        if(!profile || !profile.inventory.includes("profile_avatar_custom"))
+            return cb({ok:false,error:"Primero compra Foto de perfil personalizada en la tienda."});
+        if(!image || typeof image!=="string" || !image.startsWith("data:image/png;base64,") || image.length>3e6)
             return cb({ok:false,error:"Imagen no válida."});
-
-        player.avatar=image;
-
-        const profile = getProfile(socket.data.profileId);
-        const achievement = profile && unlockAchievement(profile, "avatar");
-
-        if (achievement) {
-            saveDatabase();
-            socket.emit("achievement:unlocked", {
-                achievement,
-                coins:profile.coins
-            });
+        profile.avatar=image;
+        if(room){
+            const player=room.players.find(p=>p.id===socket.id);
+            if(player)player.avatar=image;
+            if(!room.started)sendStates(room);
         }
-
-        sendStates(room);
+        const achievement=unlockAchievement(profile,"avatar");
+        saveDatabase();
+        cb({ok:true,profile:profilePayload(profile)});
+        if(achievement)socket.emit("achievement:unlocked",{achievement,coins:profile.coins});
         cb({ok:true});
     });
 
