@@ -70,6 +70,9 @@ const SHOP_ITEMS = [
     {id:"seed_crystal",name:"Semillas mágicas",description:"Crece en 240 segundos. Venta: 250 Gastersitos.",category:"seeds",price:90,icon:"💎",crop:"crystal"}
 ];
 
+// La tienda tiene precios más altos en esta versión.
+for (const item of SHOP_ITEMS) item.price = Math.round(item.price * 4);
+
 const CROPS = {
     carrot:{name:"Zanahoria",icon:"🥕",growMs:30_000,sell:18},
     tomato:{name:"Tomate",icon:"🍅",growMs:60_000,sell:42},
@@ -272,6 +275,31 @@ function escribilloViewFor(room,viewerId) {
  return {phase:e.phase,round:e.round,totalRounds:e.totalRounds,drawerId:e.drawerId,drawerName:drawer?.name||"Jugador",isDrawer,options:isDrawer?e.options:[],word:isDrawer?e.word:"",mask,maskCount:(e.word||"").replace(/\s/g,"").length,deadline:e.deadline,drawSeconds:e.drawSeconds,clueCount:e.clueCount,drawing:e.drawing||"",attempts:(e.attempts||[]).map(a=>({name:room.players.find(p=>p.id===a.playerId)?.name||"Jugador",guess:a.guess,correct:!!a.correct})),guessed:(e.guessed||[]).map(x=>({name:room.players.find(p=>p.id===x.playerId)?.name||"Jugador",time:x.time})),myGuessed:(e.guessed||[]).some(x=>x.playerId===viewerId),scores:e.scores||{},votes:e.votes||{},myVote:e.votes?.[viewerId]||0,ranking:room.players.map(p=>({id:p.id,name:p.name,score:e.scores?.[p.id]||0})).sort((a,b)=>b.score-a.score)};
 }
 
+function stopViewFor(room,viewerId) {
+ const g=room.stop;if(!g)return null;
+ const current=g.categories[g.categoryIndex]||"";
+ return {phase:g.phase,letter:g.letter,round:g.round,totalRounds:g.totalRounds,seconds:g.seconds,deadline:g.deadline,
+ categories:g.categories,categoryIndex:g.categoryIndex,category:current,myAnswers:g.answers?.[viewerId]||{},
+ players:room.players.map(p=>({id:p.id,name:p.name,score:g.scores?.[p.id]||0,answers:g.answers?.[p.id]||{}})),
+ answers:g.phase==="review"?room.players.map(p=>({id:p.id,name:p.name,word:g.answers?.[p.id]?.[current]||""})).filter(x=>x.word):[],
+ reviewIndex:g.reviewIndex||0,reviewItem:g.reviewItems?.[g.reviewIndex]?{...g.reviewItems[g.reviewIndex],name:room.players.find(p=>p.id===g.reviewItems[g.reviewIndex].playerId)?.name||"Jugador"}:null,myVote:g.votes?.[viewerId]?.[g.reviewIndex]||null,
+ locked:!!g.locked,stopperName:g.stopperName||"",scores:g.scores||{}};
+}
+function finishStopRound(room){
+ const g=room.stop;if(!g)return;
+ if(g.round>=g.totalRounds){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.lastMessage="🏆 ¡Partida de Stop terminada!";sendStates(room);return;}
+ g.round++;g.phase="write";g.letter="ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)];g.answers={};g.votes={};g.reviewItems=[];g.reviewIndex=0;g.locked=false;g.stopperName="";g.deadline=Date.now()+g.seconds*1000;room.round=g.round;room.lastMessage=`Ronda ${g.round}: letra ${g.letter}. ¡A escribir!`;sendStates(room);
+}
+function beginStopReview(room,stopperName){
+ const g=room.stop;if(!g||g.phase!=="write")return;
+ g.phase="review";g.locked=true;g.deadline=null;g.stopperName=stopperName||"El tiempo";g.reviewItems=[];
+ for(const category of g.categories){for(const player of room.players){const word=String(g.answers?.[player.id]?.[category]||"").trim();if(word)g.reviewItems.push({category,playerId:player.id,word});}}
+ g.reviewIndex=0;g.votes={};g.reviewStartedAt=Date.now();room.lastMessage=`¡STOP! ${g.stopperName} ha parado la ronda. Validación categoría por categoría.`;
+ if(!g.reviewItems.length){finishStopRound(room);return;}sendStates(room);
+}
+function advanceStopReview(room){const g=room.stop;if(!g)return;const item=g.reviewItems[g.reviewIndex];if(item){let yes=0,no=0;for(const p of room.players){const v=g.votes?.[p.id]?.[g.reviewIndex];if(v===1)yes++;else if(v===-1)no++;}if(yes>no)g.scores[item.playerId]=(g.scores[item.playerId]||0)+10;}
+ g.reviewIndex++;g.votes={};g.reviewStartedAt=Date.now();if(g.reviewIndex>=g.reviewItems.length)finishStopRound(room);else{room.lastMessage=`Validando ${g.reviewItems[g.reviewIndex].category}.`;sendStates(room);}}
+
 function garticViewFor(room,viewerId) {
  const g=room.gartic;if(!g)return null;
  const assigned=g.assignments?.[viewerId];
@@ -431,6 +459,7 @@ function sendStates(room) {
                 garticDrawSeconds:room.garticDrawSeconds||60,
                 gartic:room.gartic?garticViewFor(room,viewer.id):null,
                 escribillo:room.escribillo?escribilloViewFor(room,viewer.id):null,
+                stop:room.stop?stopViewFor(room,viewer.id):null,
                 players:visiblePlayers,
                 hostId:room.hostId,
                 started:room.started,
@@ -555,6 +584,12 @@ io.on("connection",socket=>{
         socket.data.profileId=profileId;
         saveDatabase();
         cb({ok:true,profile:profilePayload(profile)});
+    });
+
+    socket.on("puppet:gift",({giftId}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        const now=Date.now();if(now-(socket.data.lastPuppetGift||0)<700)return reply({ok:false,error:"Espera un momento entre regalos."});
+        const gifts={star:8,heart:12,balloon:16,plush:25};const reward=gifts[String(giftId)]||8;socket.data.lastPuppetGift=now;profile.coins+=reward;saveDatabase();reply({ok:true,reward,profile:profilePayload(profile)});
     });
 
     socket.on("clicker:claim",({clicks},cb)=>{
@@ -766,7 +801,9 @@ io.on("connection",socket=>{
 
         const room={
             code,
-            mode:["gartic","escribillo"].includes(mode)?mode:"who",
+            mode:["gartic","escribillo","stop"].includes(mode)?mode:"who",
+            stopConfig:{categories:["Nombre","Animal","País o ciudad","Comida","Objeto","Profesión","Marca","Personaje","Película o serie"],seconds:90,totalRounds:3},
+            stop:null,
             escribilloConfig:{words:[],drawSeconds:75,clueCount:3,totalRounds:3},
             escribillo:null,
             garticMode:"normal",
@@ -811,7 +848,7 @@ io.on("connection",socket=>{
         socket.leave(room.code);delete socket.data.room;
         if(!room.players.length){rooms.delete(room.code);reply({ok:true});return;}
         if(room.hostId===socket.id)room.hostId=room.players[0].id;
-        if(room.started){room.started=false;room.finished=false;room.deadline=null;room.gartic=null;room.assignments={};room.guessed=[];room.roundDone=[];room.rankings=[];room.rewards={};room.lastMessage="Un jugador ha salido de la sala. Preparad una nueva partida.";}
+        if(room.started){room.started=false;room.finished=false;room.deadline=null;room.gartic=null;room.stop=null;room.assignments={};room.guessed=[];room.roundDone=[];room.rankings=[];room.rewards={};room.lastMessage="Un jugador ha salido de la sala. Preparad una nueva partida.";}
         sendStates(room);reply({ok:true});
     });
 
@@ -927,6 +964,7 @@ io.on("connection",socket=>{
         room.started=false;
         room.finished=false;
         room.gartic=null;
+        room.stop=null;
         room.winner=null;
         room.turnIndex=0;
         room.deadline=null;
@@ -950,6 +988,25 @@ io.on("connection",socket=>{
       room.garticDrawSeconds=Math.max(15,Math.min(900,Number(drawSeconds)||60));
       reply({ok:true});sendStates(room);
     });
+    socket.on("stop:config",({categories,seconds,totalRounds}={},cb)=>{
+      const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
+      if(!room||room.mode!=="stop"||room.hostId!==socket.id||room.started)return reply({ok:false,error:"Solo el creador puede configurar Stop antes de empezar."});
+      const clean=[...new Set((Array.isArray(categories)?categories:[]).map(x=>String(x).trim().slice(0,40)).filter(Boolean))].slice(0,30);
+      if(clean.length<1)return reply({ok:false,error:"Añade al menos una categoría."});
+      room.stopConfig={categories:clean,seconds:Math.max(20,Math.min(300,Number(seconds)||90)),totalRounds:Math.max(1,Math.min(20,Number(totalRounds)||3))};
+      room.lastMessage="Configuración de Stop guardada.";sendStates(room);reply({ok:true});
+    });
+    socket.on("stop:answer",({category,word}={},cb)=>{
+      const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.stop;
+      if(!room||!room.started||room.mode!=="stop"||!g||g.phase!=="write"||g.locked)return reply({ok:false,error:"La ronda está cerrada."});
+      if(!g.categories.includes(category))return reply({ok:false,error:"Categoría no válida."});
+      const value=String(word||"").trim().slice(0,60);if(!value)return reply({ok:false,error:"Escribe una palabra."});
+      if(value[0].toLocaleUpperCase("es")!==g.letter)return reply({ok:false,error:`La palabra debe empezar por ${g.letter}.`});
+      g.answers[socket.id]=g.answers[socket.id]||{};g.answers[socket.id][category]=value;sendStates(room);reply({ok:true});
+    });
+    socket.on("stop:press",cb=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.stop;if(!room||!room.started||room.mode!=="stop"||!g||g.phase!=="write")return reply({ok:false,error:"No se puede pulsar STOP ahora."});const count=Object.keys(g.answers?.[socket.id]||{}).length;if(count<g.categories.length)return reply({ok:false,error:"Completa todas las categorías antes de pulsar STOP."});beginStopReview(room,room.players.find(p=>p.id===socket.id)?.name);reply({ok:true});});
+    socket.on("stop:vote",({vote}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.stop;if(!room||!room.started||!g||g.phase!=="review")return reply({ok:false,error:"No hay palabras para validar."});if(![-1,1].includes(Number(vote)))return reply({ok:false,error:"Voto no válido."});g.votes[socket.id]=g.votes[socket.id]||{};if(g.votes[socket.id][g.reviewIndex]!==undefined)return reply({ok:false,error:"Ya has validado esta palabra."});g.votes[socket.id][g.reviewIndex]=Number(vote);if(Object.keys(g.votes).filter(id=>g.votes[id][g.reviewIndex]!==undefined).length>=room.players.length)advanceStopReview(room);else sendStates(room);reply({ok:true});});
+
     socket.on("escribillo:config",({words,drawSeconds,clueCount,totalRounds}={},cb)=>{
       const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
       if(!room||room.mode!=="escribillo"||room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador puede configurar Escribillo."});
@@ -1002,6 +1059,11 @@ io.on("connection",socket=>{
 
         if(room.players.length<2)
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
+
+        if(room.mode==="stop"){
+            const cfg=room.stopConfig||{};if(!cfg.categories?.length)return cb({ok:false,error:"Configura al menos una categoría."});
+            room.started=true;room.finished=false;room.round=1;room.stop={phase:"write",letter:"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)],round:1,totalRounds:cfg.totalRounds||3,seconds:cfg.seconds||90,categories:cfg.categories,categoryIndex:0,answers:{},votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),reviewItems:[],reviewIndex:0,locked:false,deadline:Date.now()+(cfg.seconds||90)*1000};room.lastMessage=`Stop: letra ${room.stop.letter}. ¡Tenéis ${room.stop.seconds} segundos!`;cb({ok:true});sendStates(room);return;
+        }
 
         if(room.mode==="escribillo"){
             const cfg=room.escribilloConfig||{};if((cfg.words||[]).length<5)return cb({ok:false,error:"El anfitrión debe configurar al menos 5 palabras."});
@@ -1209,8 +1271,10 @@ io.on("connection",socket=>{
 
 setInterval(()=>{
     for(const room of rooms.values()) {
-        if(room.started&&room.mode==="escribillo"&&room.escribillo?.deadline&&Date.now()>=room.escribillo.deadline){const e=room.escribillo;if(e.phase==="draw"){e.phase="vote";e.deadline=Date.now()+15000;room.lastMessage=`¡Tiempo! La palabra era ${e.word}. Votad el dibujo.`;}else if(e.phase==="vote"){advanceEscribillo(room);}sendStates(room);
-        } else if(room.started&&room.mode==="gartic"&&room.gartic?.deadline&&Date.now()>=room.gartic.deadline){
+        if(room.started&&room.mode==="stop"&&room.stop?.phase==="write"&&room.stop.deadline&&Date.now()>=room.stop.deadline){beginStopReview(room,"el tiempo");}
+        else if(room.started&&room.mode==="stop"&&room.stop?.phase==="review"&&room.stop.reviewIndex<(room.stop.reviewItems||[]).length){const g=room.stop;if(Date.now()-(g.reviewStartedAt||0)>20000){advanceStopReview(room);} }
+        else if(room.started&&room.mode==="escribillo"&&room.escribillo?.deadline&&Date.now()>=room.escribillo.deadline){const e=room.escribillo;if(e.phase==="draw"){e.phase="vote";e.deadline=Date.now()+15000;room.lastMessage=`¡Tiempo! La palabra era ${e.word}. Votad el dibujo.`;}else if(e.phase==="vote"){advanceEscribillo(room);}sendStates(room);
+        } else if(room.started&&room.mode==="gartic"&&room.gartic?.deadline&&Date.now()>=room.gartic.deadline+1500){
             const g=room.gartic;
             if(g.phase==="prompts"){
               if(g.mode==="ice"){
