@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -59,6 +58,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .frame-dark{border-color:#64748b;box-shadow:0 0 12px #64748b}
 .frame-emerald{border-color:#34d399;box-shadow:0 0 12px #34d399}
 .frame-gaster{border-color:#e879f9;box-shadow:0 0 15px #e879f9}
+.frame-sunset{border-color:#fb923c;box-shadow:0 0 12px #fb923c}
+.frame-ice{border-color:#a5f3fc;box-shadow:0 0 12px #a5f3fc}
+.frame-neon{border-color:#4ade80;box-shadow:0 0 14px #4ade80}
+.frame-void{border-color:#a78bfa;box-shadow:0 0 14px #312e81}
 .sticker-display{font-size:22px;min-height:26px}
 .rank-row{display:flex;justify-content:space-between;gap:10px;padding:10px;background:#0c1428;border-radius:9px;margin:6px 0}
 .badge{color:#f5d76e;font-weight:bold}
@@ -68,6 +71,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .achievement-progress{height:8px;border-radius:8px;background:#263451;overflow:hidden}
 .achievement-progress div{height:100%;background:#a78bfa}
 .tool-active{outline:2px solid #67e8f9;background:#4d3b9c}
+#clickerWidget{position:fixed;right:14px;bottom:14px;z-index:18;width:190px;background:#151e35;border:1px solid #8b70ee;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0009;text-align:center}
+#clickerWidget h3{margin:0 0 5px;font-size:15px}
+#clickerButton{width:100%;height:62px;font-size:25px;margin:7px 0;background:linear-gradient(135deg,#7958e8,#b45ce6)}
+#clickerWidget .small{font-size:11px}
+#clickerUpgrade{width:100%;padding:8px;font-size:12px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;background:#202d4d;border:1px solid #a78bfa;border-radius:12px;padding:14px 18px;max-width:90%;text-align:center;box-shadow:0 8px 30px #0008}
 @media(max-width:600px){
  header{padding:18px 10px}
@@ -144,6 +152,23 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <h2>Jugadores en la sala</h2>
 <div id="lobbyPlayers" class="players"></div>
+
+<section id="hostCoinsPanel" class="panel hidden" style="margin-top:16px">
+<h3>💜 Dar Gastersitos</h3>
+<p class="muted small">Como creador de la sala, puedes regalar monedas a cualquier jugador.</p>
+<div class="row">
+<div class="grow">
+<label for="giftTarget">Jugador</label>
+<select id="giftTarget" style="width:100%"></select>
+</div>
+<div class="grow">
+<label for="giftAmount">Cantidad</label>
+<input id="giftAmount" type="number" min="1" max="10000" step="1" value="50">
+</div>
+</div>
+<button id="giftCoinsBtn" style="margin-top:10px;width:100%">REGALAR GASTERSTITOS</button>
+<p id="giftCoinsMsg" class="muted small"></p>
+</section>
 
 <hr style="border-color:#354466;margin:22px 0">
 
@@ -275,6 +300,14 @@ Espera tu turno. Puedes observar los personajes de los demás.
 </section>
 
 </main>
+
+<div id="clickerWidget">
+    <h3>🖱️ CLICKER</h3>
+    <div class="small muted">Puntos: <strong id="clickerPoints">0</strong></div>
+    <button id="clickerButton" aria-label="Hacer clic">💜 CLICK</button>
+    <div class="small muted">Clics enviados: <span id="clickerSent">0</span></div>
+    <button id="clickerUpgrade" class="secondary">Mejorar clic · 50 puntos</button>
+</div>
 
 <div id="toast" class="hidden"></div>
 
@@ -507,7 +540,8 @@ function renderAchievements(){
         let progress=0;
 
         if(a.requirement){
-            progress=Math.min(100,profile.totalGuesses/a.requirement*100);
+            const stat=a.stat||"totalGuesses";
+            progress=Math.min(100,(Number(profile[stat])||0)/a.requirement*100);
         }else if(unlocked){
             progress=100;
         }
@@ -522,7 +556,7 @@ function renderAchievements(){
                 <div class="achievement-progress">
                     <div style="width:${progress}%"></div>
                 </div>
-                <div class="small muted">${Math.min(profile.totalGuesses,a.requirement)} / ${a.requirement}</div>
+                <div class="small muted">${Math.min(Number(profile[a.stat||"totalGuesses"])||0,a.requirement)} / ${a.requirement}</div>
             `:""}
             <div class="shop-price">💜 ${a.reward} Gastersitos</div>
             <strong style="color:${unlocked?"#65e8a5":"#aab5d2"}">
@@ -546,7 +580,11 @@ function playSound(itemId){
         sound_bell:[740,.4,"sine"],
         sound_ghost:[220,.4,"sine"],
         sound_8bit:[520,.12,"square"],
-        sound_laugh:[330,.2,"triangle"]
+        sound_laugh:[330,.2,"triangle"],
+        sound_glitch:[110,.28,"sawtooth"],
+        sound_orbit:[660,.55,"sine"],
+        sound_coin:[1200,.16,"square"],
+        sound_bubble:[520,.3,"sine"]
     };
 
     const config=sounds[itemId];
@@ -589,7 +627,11 @@ function avatarClass(){
         frame_rainbow:"frame-rainbow",
         frame_dark:"frame-dark",
         frame_emerald:"frame-emerald",
-        frame_gaster:"frame-gaster"
+        frame_gaster:"frame-gaster",
+        frame_sunset:"frame-sunset",
+        frame_ice:"frame-ice",
+        frame_neon:"frame-neon",
+        frame_void:"frame-void"
     }[profile.equipped.frame]||"";
 }
 
@@ -726,7 +768,6 @@ canvas.addEventListener("pointerdown",e=>{
 
     drawing=true;
     lastPoint=p;
-    saveUndo();
     canvas.setPointerCapture(e.pointerId);
 });
 
@@ -746,6 +787,7 @@ canvas.addEventListener("pointermove",e=>{
 });
 
 function stopDrawing(){
+    if(drawing)saveUndo();
     drawing=false;
     lastPoint=null;
 }
@@ -754,8 +796,9 @@ canvas.addEventListener("pointerup",stopDrawing);
 canvas.addEventListener("pointercancel",stopDrawing);
 
 $("clearCanvas").onclick=()=>{
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
     saveUndo();
-    resetCanvas();
 };
 
 // GUARDAR AVATAR
@@ -872,14 +915,70 @@ function renderLobby(){
         </div>
     `).join("");
 
+    const isHost=room.hostId===socket.id;
     const ready=room.players.length>=2&&room.cardsCount===room.players.length;
     $("startBtn").disabled=!ready;
-    $("hostStart").classList.toggle("hidden",room.hostId!==socket.id);
+    $("hostStart").classList.toggle("hidden",!isHost);
+    $("hostCoinsPanel").classList.toggle("hidden",!isHost);
+
+    if(isHost) {
+        const previousTarget=$("giftTarget").value;
+        $("giftTarget").innerHTML=room.players
+            .filter(p=>p.id!==socket.id)
+            .map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`)
+            .join("");
+        if(room.players.some(p=>p.id===previousTarget)) $("giftTarget").value=previousTarget;
+        $("giftCoinsBtn").disabled=room.players.length<2;
+        if(room.players.length<2) $("giftCoinsMsg").textContent="Cuando entre otro jugador podrás regalarle monedas.";
+    }
 
     $("lobbyInfo").textContent=room.hostId===socket.id
         ?"Eres el anfitrión. Puedes iniciar la partida cuando todos estén preparados."
         :"Esperando a que el anfitrión inicie la partida.";
 }
+
+$("giftCoinsBtn").onclick=()=>{
+    const targetId=$("giftTarget").value;
+    const amount=Number($("giftAmount").value);
+
+    if(!targetId){
+        $("giftCoinsMsg").textContent="No hay ningún jugador al que regalar monedas.";
+        return;
+    }
+
+    if(!Number.isInteger(amount)||amount<1||amount>10000){
+        $("giftCoinsMsg").textContent="Introduce una cantidad entre 1 y 10.000.";
+        return;
+    }
+
+    $("giftCoinsBtn").disabled=true;
+
+    socket.emit("room:giveCoins",{targetId,amount},result=>{
+        $("giftCoinsBtn").disabled=false;
+
+        if(!result.ok){
+            $("giftCoinsMsg").textContent=result.error;
+            return;
+        }
+
+        $("giftCoinsMsg").textContent=
+            "Has regalado "+result.amount+" Gastersitos a "+result.targetName+".";
+    });
+};
+
+socket.on("coins:gifted",data=>{
+    if(data.profile){
+        profile=data.profile;
+        updateProfile();
+        renderShop();
+        renderInventory();
+        renderAchievements();
+    }else{
+        refreshProfile();
+    }
+
+    toast("💜 "+data.from+" te ha regalado "+data.amount+" Gastersitos.");
+});
 
 $("startBtn").onclick=()=>{
     socket.emit("game:start",result=>{
@@ -914,7 +1013,11 @@ function renderGame(){
     $("gamePlayers").innerHTML=room.players.map(p=>{
         let character="";
 
-        if(p.isMe){
+        if(p.isMe && p.guessed && p.myCharacter){
+            character=`
+                <img class="character" src="${p.myCharacter.image}" alt="Tu personaje">
+                <div class="character-name">🎉 ${esc(p.myCharacter.name)} · ¡ERA TU PERSONAJE!</div>`;
+        }else if(p.isMe){
             character=`
                 <div class="mystery">❓<small>TU PERSONAJE</small></div>
                 <div class="character-name">IDENTIDAD OCULTA</div>`;
@@ -946,6 +1049,7 @@ function renderGame(){
 
         $("finalRanking").innerHTML=room.rankings.map((entry,index)=>{
             const reward=room.rewards?.[entry.playerId]||0;
+
             return `
                 <div class="rank-row">
                     <span>${index===0?"🥇":index===1?"🥈":index===2?"🥉":"🏅"}
@@ -976,6 +1080,7 @@ function updateTimer(){
             $("timer").textContent="60";
             return;
         }
+
         $("timer").textContent=Math.max(
             0,Math.ceil((room.deadline-Date.now())/1000)
         );
@@ -1008,6 +1113,7 @@ function guess(){
 }
 
 $("guessBtn").onclick=guess;
+
 $("guessInput").addEventListener("keydown",e=>{
     if(e.key==="Enter")guess();
 });
@@ -1028,11 +1134,86 @@ $("newGameBtn").onclick=()=>{
     });
 };
 
+// CLICKER
+let clickerPoints=Number(localStorage.getItem("qq_clicker_points"))||0;
+let clickerPending=Number(localStorage.getItem("qq_clicker_pending"))||0;
+let clickerMultiplier=Number(localStorage.getItem("qq_clicker_multiplier"))||1;
+let clickerSent=Number(localStorage.getItem("qq_clicker_sent"))||0;
+
+function updateClicker(){
+    $("clickerPoints").textContent=clickerPoints;
+    $("clickerSent").textContent=clickerSent;
+    $("clickerUpgrade").textContent=
+        "Mejorar clic · "+(50*clickerMultiplier)+" puntos";
+
+    localStorage.setItem("qq_clicker_points",String(clickerPoints));
+    localStorage.setItem("qq_clicker_pending",String(clickerPending));
+    localStorage.setItem("qq_clicker_multiplier",String(clickerMultiplier));
+    localStorage.setItem("qq_clicker_sent",String(clickerSent));
+}
+
+function claimClicker(){
+    if(!profileReady||clickerPending<100)return;
+
+    const batch=Math.min(100,clickerPending);
+
+    socket.emit("clicker:claim",{clicks:batch},result=>{
+        if(!result.ok){
+            toast(result.error);
+            return;
+        }
+
+        clickerPending-=batch;
+        clickerSent+=batch;
+        profile=result.profile;
+
+        updateProfile();
+        renderShop();
+        renderInventory();
+        renderAchievements();
+
+        if(result.reward>0){
+            toast("🪙 ¡Has conseguido "+result.reward+" Gastersito(s) con el clicker!");
+        }
+
+        updateClicker();
+    });
+}
+
+$("clickerButton").onclick=()=>{
+    clickerPoints+=clickerMultiplier;
+    clickerPending++;
+    updateClicker();
+
+    if(clickerPending>=100)claimClicker();
+};
+
+$("clickerUpgrade").onclick=()=>{
+    const cost=50*clickerMultiplier;
+
+    if(clickerPoints<cost){
+        toast("Necesitas "+cost+" puntos para mejorar.");
+        return;
+    }
+
+    clickerPoints-=cost;
+    clickerMultiplier++;
+    updateClicker();
+
+    toast("⚡ ¡Mejora comprada! Cada clic vale "+clickerMultiplier+" puntos.");
+};
+
+updateClicker();
+
+if(clickerPending>=100)setTimeout(claimClicker,1000);
+
 // LIBRETA
 $("notes").value=localStorage.getItem("quienquien_notes")||"";
+
 $("notes").oninput=()=>{
     localStorage.setItem("quienquien_notes",$("notes").value);
 };
+
 $("clearNotes").onclick=()=>{
     if(confirm("¿Borrar tus notas?")){
         $("notes").value="";
