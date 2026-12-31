@@ -263,28 +263,12 @@ function startTimer(room) {
 }
 
 function garticViewFor(room,viewerId) {
-    const g=room.gartic;
-    if(!g)return null;
-    const currentChain=g.chains?.[g.chainIndex]||null;
-    const currentPlayerId=currentChain?.order?.[g.stepIndex]||null;
-    const role=g.phase==="draw"?(g.stepIndex%2===0?"draw":"guess"):null;
-    return {
-        phase:g.phase,
-        mode:g.mode,
-        currentPlayerId,
-        role,
-        chainIndex:g.chainIndex||0,
-        chainCount:g.chains?.length||0,
-        stepIndex:g.stepIndex||0,
-        currentPhrase:currentPlayerId===viewerId&&g.phase==="draw"?currentChain?.phrase||"":null,
-        currentDrawing:currentPlayerId===viewerId&&g.phase==="guess"?currentChain?.entries?.at(-1)?.image||null:null,
-        iceIndex:g.iceIndex||0,
-        icePhrases:g.phase==="ice"?[g.prompts?.[g.iceIndex]?.text||""]:[],
-        prompts:g.prompts||[],
-        album:g.phase==="album"?g.chains:[],
-        deadline:g.deadline||null,
-        lastMessage:g.lastMessage||""
-    };
+ const g=room.gartic;if(!g)return null;
+ const assigned=g.assignments?.[viewerId];
+ return {phase:g.phase,mode:g.mode,currentPhrase:g.phase==="draw"?(assigned?.text||""):"",
+ mySubmitted:!!g.drawings?.[viewerId],submittedCount:Object.keys(g.drawings||{}).length,
+ playerCount:room.players.length,iceIndex:g.iceIndex||0,prompts:g.prompts||[],
+ album:g.phase==="album"?g.album||[]:[],deadline:g.deadline||null,lastMessage:g.lastMessage||""};
 }
 
 function finishGartic(room) {
@@ -362,6 +346,8 @@ function sendStates(room) {
                 code:room.code,
                 mode:room.mode||"who",
                 garticMode:room.garticMode||"normal",
+                garticWriteSeconds:room.garticWriteSeconds||120,
+                garticDrawSeconds:room.garticDrawSeconds||60,
                 gartic:room.gartic?garticViewFor(room,viewer.id):null,
                 players:visiblePlayers,
                 hostId:room.hostId,
@@ -700,6 +686,7 @@ io.on("connection",socket=>{
             code,
             mode:mode==="gartic"?"gartic":"who",
             garticMode:"normal",
+            garticWriteSeconds:120,garticDrawSeconds:60,
             gartic:null,
             hostId:socket.id,
             players:[{
@@ -872,6 +859,13 @@ io.on("connection",socket=>{
         sendStates(room);
     });
 
+    socket.on("gartic:setTimers",({writeSeconds,drawSeconds},cb)=>{
+      const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
+      if(!room||room.mode!=="gartic"||room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede configurar los tiempos."});
+      room.garticWriteSeconds=Math.max(15,Math.min(300,Number(writeSeconds)||120));
+      room.garticDrawSeconds=Math.max(15,Math.min(300,Number(drawSeconds)||60));
+      reply({ok:true});sendStates(room);
+    });
     socket.on("game:start",cb=>{
         const room=rooms.get(socket.data.room);
 
@@ -892,7 +886,7 @@ io.on("connection",socket=>{
             if(room.players.length<2)return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
             room.started=true;room.finished=false;room.round=1;
             const mode=room.garticMode||"normal";
-            room.gartic={mode,phase:"prompts",prompts:[],chains:[],chainIndex:0,stepIndex:0,iceIndex:0,deadline:Date.now()+120_000,lastMessage:mode==="ice"?"Cada jugador escribe una frase para compartir con todos.":"Cada jugador escribe una frase. Después comenzarán los dibujos."};
+            room.gartic={mode,phase:"prompts",prompts:[],assignments:{},drawings:{},album:[],iceIndex:0,writeSeconds:room.garticWriteSeconds||120,drawSeconds:room.garticDrawSeconds||60,deadline:Date.now()+(room.garticWriteSeconds||120)*1000,lastMessage:mode==="ice"?"Cada jugador escribe una frase para compartir con todos.":"Todos escriben una frase y después dibujan simultáneamente una frase ajena."};
             room.lastMessage=room.gartic.lastMessage;
             cb({ok:true});sendStates(room);return;
         }
@@ -921,36 +915,32 @@ io.on("connection",socket=>{
     });
 
     socket.on("gartic:submit",({value,image},cb)=>{
-        const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
-        if(!room||room.mode!=="gartic"||!room.started||!room.gartic)return reply({ok:false,error:"No hay partida de Gartic activa."});
-        const g=room.gartic;const clean=String(value||"").trim().slice(0,240);
-        if(g.phase==="prompts"){
-            if(g.prompts.some(x=>x.playerId===socket.id))return reply({ok:false,error:"Ya has enviado tu frase."});
-            if(!clean)return reply({ok:false,error:"Escribe una frase antes de enviar."});
-            g.prompts.push({playerId:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",text:clean});
-            if(g.prompts.length===room.players.length){
-                if(g.mode==="ice"){
-                    g.phase="ice";g.iceIndex=0;g.lastMessage="¡Rompehielos! Las frases se mostrarán a todos, también a quien las escribió.";g.deadline=null;
-                }else{
-                    g.chains=g.prompts.map(prompt=>({authorId:prompt.playerId,authorName:prompt.playerName,phrase:prompt.text,order:shuffle(room.players.filter(p=>p.id!==prompt.playerId).map(p=>p.id)),entries:[]}));
-                    g.chains=shuffle(g.chains);g.chainIndex=0;g.stepIndex=0;g.phase="draw";g.deadline=Date.now()+60_000;g.lastMessage="¡Comienza el teléfono dibujado!";
-                }
-            }
-            reply({ok:true});sendStates(room);return;
+      const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
+      if(!room||room.mode!=="gartic"||!room.started||!room.gartic)return reply({ok:false,error:"No hay partida de Gartic activa."});
+      const g=room.gartic,clean=String(value||"").trim().slice(0,240);
+      if(g.phase==="prompts"){
+        if(g.prompts.some(x=>x.playerId===socket.id))return reply({ok:false,error:"Ya has enviado tu frase."});
+        if(!clean)return reply({ok:false,error:"Escribe una frase antes de enviar."});
+        g.prompts.push({playerId:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",text:clean});
+        if(g.prompts.length===room.players.length){
+          if(g.mode==="ice"){g.phase="ice";g.iceIndex=0;g.deadline=null;g.lastMessage="¡Rompehielos!";}
+          else{
+            g.assignments={};g.drawings={};
+            room.players.forEach(player=>{const choices=g.prompts.filter(p=>p.playerId!==player.id);if(choices.length)g.assignments[player.id]=choices[Math.floor(Math.random()*choices.length)];});
+            g.phase="draw";g.deadline=Date.now()+g.drawSeconds*1000;g.lastMessage="¡Todos dibujan simultáneamente!";
+          }
         }
-        if(g.phase==="ice")return reply({ok:false,error:"Espera a que el anfitrión avance las frases."});
-        const chain=g.chains[g.chainIndex];const currentId=chain?.order?.[g.stepIndex];
-        if(currentId!==socket.id)return reply({ok:false,error:"No es tu turno."});
-        if(g.phase==="draw"){
-            if(g.stepIndex%2!==0)return reply({ok:false,error:"Ahora toca adivinar."});
-            if(!image||typeof image!=="string"||image.length>2_500_000)return reply({ok:false,error:"Dibujo no válido (máximo 2 MB)."});
-            chain.entries.push({playerId:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",type:"draw",image});
-        }else if(g.phase==="guess"){
-            if(g.stepIndex%2!==1)return reply({ok:false,error:"Ahora toca dibujar."});
-            if(!clean)return reply({ok:false,error:"Escribe lo que crees que representa el dibujo."});
-            chain.entries.push({playerId:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",type:"guess",text:clean});
-        }else return reply({ok:false,error:"Esta fase ya ha terminado."});
-        reply({ok:true});nextGarticStep(room);
+        reply({ok:true});sendStates(room);return;
+      }
+      if(g.phase==="draw"){
+        if(g.drawings[socket.id])return reply({ok:false,error:"Ya has enviado tu dibujo."});
+        if(!image||typeof image!=="string"||image.length>2500000)return reply({ok:false,error:"Dibujo no válido."});
+        const assigned=g.assignments[socket.id];
+        g.drawings[socket.id]={playerId:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",type:"draw",image,phrase:assigned?.text||"",authorName:assigned?.playerName||"Jugador"};
+        if(Object.keys(g.drawings).length===room.players.length)g.deadline=Date.now();
+        reply({ok:true});sendStates(room);return;
+      }
+      reply({ok:false,error:"Esta fase ya ha terminado."});
     });
 
     socket.on("gartic:next",cb=>{
@@ -1065,10 +1055,15 @@ io.on("connection",socket=>{
 setInterval(()=>{
     for(const room of rooms.values()) {
         if(room.started&&room.mode==="gartic"&&room.gartic?.deadline&&Date.now()>=room.gartic.deadline){
-            const g=room.gartic;const chain=g.chains[g.chainIndex];const playerId=chain?.order?.[g.stepIndex];
-            if(g.phase==="draw")chain?.entries.push({playerId,playerName:room.players.find(p=>p.id===playerId)?.name||"Jugador",type:"draw",image:""});
-            else if(g.phase==="guess")chain?.entries.push({playerId,playerName:room.players.find(p=>p.id===playerId)?.name||"Jugador",type:"guess",text:"(Sin respuesta)"});
-            nextGarticStep(room);
+            const g=room.gartic;
+            if(g.phase==="prompts"){
+              if(g.mode==="ice"){g.phase="ice";g.deadline=null;sendStates(room);}
+              else if(g.prompts.length>=2){g.assignments={};g.drawings={};room.players.forEach(player=>{const c=g.prompts.filter(p=>p.playerId!==player.id);if(c.length)g.assignments[player.id]=c[Math.floor(Math.random()*c.length)];});g.phase="draw";g.deadline=Date.now()+g.drawSeconds*1000;sendStates(room);}
+              else finishGartic(room);
+            } else if(g.phase==="draw"){
+              g.album=room.players.map(player=>{const d=g.drawings[player.id]||{playerName:player.name,image:"",type:"draw",phrase:g.assignments[player.id]?.text||"(Sin frase)",authorName:g.assignments[player.id]?.playerName||"Jugador"};return {authorName:d.authorName,phrase:d.phrase,entries:[d]};});
+              finishGartic(room);
+            }
         } else if(room.started&&room.mode!=="gartic"&&room.deadline&&Date.now()>=room.deadline) {
             finishTurn(room,"¡Se acabó el minuto! Turno siguiente.");
         }
