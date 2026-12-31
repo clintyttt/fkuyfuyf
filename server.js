@@ -93,6 +93,13 @@ const SHOP_ITEMS = [
 ];
 
 // La tienda tiene precios más altos en esta versión.
+SHOP_ITEMS.push(
+ {id:"pet_cat",name:"Gatito acompañante",description:"Una mascota que te sigue por el perfil.",category:"pets",price:350,icon:"🐈"},
+ {id:"pet_dog",name:"Perrito acompañante",description:"Leal y juguetón.",category:"pets",price:400,icon:"🐕"},
+ {id:"pet_slime",name:"Slime mascota",description:"Un slime pequeñito y adorable.",category:"pets",price:500,icon:"🟢"},
+ {id:"pet_ghost",name:"Fantasmita mascota",description:"Flota a tu lado.",category:"pets",price:650,icon:"👻"},
+ {id:"pet_axolotl",name:"Ajolote mascota",description:"Un ajolote para tu colección.",category:"pets",price:800,icon:"🦎"}
+);
 for (const item of SHOP_ITEMS) item.price = Math.round(item.price * 4);
 
 const CROPS = {
@@ -162,7 +169,7 @@ function getProfile(id) {
             achievements:[],
             seeds:{carrot:0,tomato:0,pumpkin:0,crystal:0},
             garden:Array.from({length:GARDEN_PLOTS},()=>null),
-            fishGallery:[], waterCups:0
+            fishGallery:[], waterCups:0, clintyCoins:0, pets:[], publicName:"Jugador"
         };
     }
 
@@ -185,6 +192,9 @@ function getProfile(id) {
     p.garden = p.garden.slice(0,GARDEN_PLOTS);
     p.fishGallery = Array.isArray(p.fishGallery) ? p.fishGallery.slice(-100) : [];
     p.waterCups = Math.max(0, Math.floor(Number(p.waterCups)||0));
+    p.clintyCoins = Math.max(0,Math.floor(Number(p.clintyCoins)||0));
+    p.pets = Array.isArray(p.pets)?p.pets:[];
+    p.publicName = String(p.publicName||"Jugador").slice(0,20);
 
     return p;
 }
@@ -205,6 +215,7 @@ function profilePayload(p) {
         garden:p.garden,
         fishGallery:p.fishGallery,
         waterCups:p.waterCups,
+        clintyCoins:p.clintyCoins, pets:p.pets, purchasedArt:p.purchasedArt||[],
         catalog:SHOP_ITEMS,
         achievementCatalog:ACHIEVEMENTS
     };
@@ -491,6 +502,7 @@ function sendStates(room) {
                 escribillo:room.escribillo?escribilloViewFor(room,viewer.id):null,
                 stop:room.stop?stopViewFor(room,viewer.id):null,
                 impostor:room.impostor?impostorPublicState(room.impostor,viewer.id):null,
+                slither:room.slither?{snakes:Object.values(room.slither.snakes),food:room.slither.food}:null,
                 impostorConfig:room.impostorConfig||{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
                 players:visiblePlayers,
                 hostId:room.hostId,
@@ -651,10 +663,29 @@ io.on("connection",socket=>{
     socket.on("fishing:gallery:get",({},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};
         const entries=Object.entries(database.profiles||{}).map(([id,p])=>({
-            owner:id===socket.data.profileId?"Tu galería":"Pescador "+id.slice(0,5),
+            owner:id===socket.data.profileId?"Tu galería":String(p.publicName||"Jugador"),
             fish:Array.isArray(p.fishGallery)?p.fishGallery.slice(-30):[]
         })).filter(x=>x.fish.length).slice(0,50);
         reply({ok:true,galleries:entries});
+    });
+
+    socket.on("currency:exchange",({amount}= {},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const p=getProfile(socket.data.profileId);
+        const n=Math.floor(Number(amount));if(!p||!Number.isSafeInteger(n)||n<1||n>100000)return reply({ok:false,error:"Cantidad no válida."});
+        if(p.clintyCoins<n)return reply({ok:false,error:"No tienes suficientes ClintyCoins."});
+        p.clintyCoins-=n;p.coins+=n*10;saveDatabase();reply({ok:true,profile:profilePayload(p),received:n*10});
+    });
+    socket.on("art:publish",({title,image,price}= {},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const p=getProfile(socket.data.profileId);
+        title=String(title||"").trim().slice(0,40);price=Math.floor(Number(price));
+        if(!p||!title||typeof image!=="string"||!image.startsWith("data:image/png;base64,")||image.length>450000||!Number.isSafeInteger(price)||price<1||price>100000)return reply({ok:false,error:"Dibujo, título o precio no válido. Usa PNG y un precio entre 1 y 100.000."});
+        if(!database.artMarket)database.artMarket=[];const art={id:require("crypto").randomUUID(),sellerId:socket.data.profileId,seller:String(p.publicName||"Jugador"),title,image,price,createdAt:Date.now()};database.artMarket.push(art);database.artMarket=database.artMarket.slice(-300);saveDatabase();reply({ok:true,profile:profilePayload(p)});io.emit("art:market:changed");
+    });
+    socket.on("art:market:get",({},cb)=>{const reply=typeof cb==="function"?cb:()=>{};reply({ok:true,items:(database.artMarket||[]).map(a=>({id:a.id,title:a.title,image:a.image,price:a.price,seller:a.seller}))});});
+    socket.on("art:buy",({artId}= {},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const buyer=getProfile(socket.data.profileId);const market=database.artMarket||[];const art=market.find(a=>a.id===artId);
+        if(!buyer||!art)return reply({ok:false,error:"Esta obra ya no está disponible."});if(art.sellerId===socket.data.profileId)return reply({ok:false,error:"No puedes comprar tu propio dibujo."});if(buyer.clintyCoins<art.price)return reply({ok:false,error:"No tienes suficientes ClintyCoins."});
+        const seller=getProfile(art.sellerId);if(!seller)return reply({ok:false,error:"No se encuentra el vendedor."});buyer.clintyCoins-=art.price;seller.clintyCoins+=art.price;buyer.inventory=buyer.inventory||[];buyer.inventory.push("art_"+art.id);buyer.purchasedArt=buyer.purchasedArt||[];buyer.purchasedArt.push({title:art.title,image:art.image,seller:art.seller});database.artMarket=market.filter(a=>a.id!==artId);saveDatabase();reply({ok:true,profile:profilePayload(buyer)});io.emit("art:market:changed");
     });
 
     socket.on("clicker:claim",({clicks},cb)=>{
@@ -719,6 +750,7 @@ io.on("connection",socket=>{
             profile.seeds[cropId] = (profile.seeds[cropId] || 0) + 1;
         } else {
             profile.inventory.push(item.id);
+            if(item.category==="pets")profile.pets.push(item.id);
         }
 
         if (!saveDatabase()) return cb({ok:false,error:"No se pudo guardar la compra. Inténtalo de nuevo."});
@@ -857,6 +889,7 @@ io.on("connection",socket=>{
     });
 
     socket.on("room:create",({name,mode},cb)=>{
+        const ownProfile=getProfile(socket.data.profileId); if(ownProfile){ownProfile.publicName=String(name||"Jugador").slice(0,20);saveDatabase();}
         if(!socket.data.profileId)
             return cb({ok:false,error:"Carga primero tu perfil."});
 
@@ -866,11 +899,12 @@ io.on("connection",socket=>{
 
         const room={
             code,
-            mode:["gartic","escribillo","stop","impostor"].includes(mode)?mode:"who",
+            mode:["gartic","escribillo","stop","impostor","slither"].includes(mode)?mode:"who",
             stopConfig:{categories:["Nombre","Animal","País o ciudad","Comida","Objeto","Profesión","Marca","Personaje","Película o serie"],seconds:90,totalRounds:3},
             stop:null,
             impostorConfig:{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
             impostor:null,
+            slither:null,
             escribilloConfig:{words:[],drawSeconds:75,clueCount:3,totalRounds:3},
             escribillo:null,
             garticMode:"normal",
@@ -932,6 +966,7 @@ io.on("connection",socket=>{
             return cb({ok:false,error:"Sala llena."});
 
         const playerName=String(name||"Jugador").slice(0,20);
+        const joiningProfile=getProfile(socket.data.profileId); if(joiningProfile){joiningProfile.publicName=playerName;saveDatabase();}
 
         if(room.players.some(p=>p.name.toLowerCase()===playerName.toLowerCase()))
             return cb({ok:false,error:"Ese nombre ya está en uso."});
@@ -1022,6 +1057,7 @@ io.on("connection",socket=>{
         room.gartic=null;
         room.stop=null;
         room.impostor=null;
+        room.slither=null;
         room.winner=null;
         room.turnIndex=0;
         room.deadline=null;
@@ -1103,6 +1139,7 @@ io.on("connection",socket=>{
 
     socket.on("impostor:config",({impostors,talkSeconds,voteSeconds,hint,category}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="impostor"||room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede configurar Impostor."});if(room.started)return reply({ok:false,error:"La partida ya ha empezado."});const n=Math.max(1,Math.min(3,Number(impostors)||1));if(n>=room.players.length)return reply({ok:false,error:"Tiene que quedar al menos un civil."});const cat=String(category||"Todas");if(cat!=="Todas"&&!IMPOSTOR_CATEGORIES[cat])return reply({ok:false,error:"Categoría no válida."});room.impostorConfig={impostors:n,talkSeconds:Math.max(20,Math.min(300,Number(talkSeconds)||90)),voteSeconds:Math.max(10,Math.min(120,Number(voteSeconds)||30)),hint:!!hint,category:cat};sendStates(room);reply({ok:true});});
 
+    socket.on("slither:move",({dx,dy}= {},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.slither;const me=g?.snakes?.[socket.id];if(!room?.started||room.mode!=="slither"||!me?.alive)return reply({ok:false});dx=Math.max(-1,Math.min(1,Number(dx)||0));dy=Math.max(-1,Math.min(1,Number(dy)||0));if(dx&&dy)return reply({ok:false});if(!dx&&!dy)return reply({ok:true});if(dx===-me.dir.x&&dy===-me.dir.y)return reply({ok:false});me.dir={x:dx,y:dy};reply({ok:true});});
     socket.on("impostor:chat",({message}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.impostor;if(!room?.started||room.mode!=="impostor"||!g||g.phase!=="talk")return reply({ok:false,error:"El chat solo está disponible durante la charla."});if(!g.alive.includes(socket.id))return reply({ok:false,error:"Ya no estás en la partida."});const clean=String(message||"").trim().slice(0,200);if(!clean)return reply({ok:false,error:"Escribe un mensaje."});g.chat=g.chat||[];g.chat.push({playerId:socket.id,name:g.names[socket.id],message:clean,at:Date.now()});if(g.chat.length>100)g.chat=g.chat.slice(-100);sendStates(room);reply({ok:true});});
 
     socket.on("impostor:vote",({targetId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.impostor;if(!room?.started||room.mode!=="impostor"||!g||g.phase!=="vote")return reply({ok:false,error:"Ahora no es momento de votar."});if(!g.alive.includes(socket.id))return reply({ok:false,error:"Ya no estás en la partida."});if(g.votes[socket.id])return reply({ok:false,error:"Ya has votado."});if(!g.alive.includes(targetId)||targetId===socket.id)return reply({ok:false,error:"Elige a otro jugador que siga en partida."});g.votes[socket.id]=targetId;if(g.alive.every(id=>g.votes[id]))resolveImpostorVote(room);else sendStates(room);reply({ok:true});});
@@ -1124,6 +1161,12 @@ io.on("connection",socket=>{
 
         if(room.players.length<2)
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
+
+        if(room.mode==="slither"){
+            if(room.players.length<2)return cb({ok:false,error:"Slither necesita al menos 2 jugadores."});
+            const snakes={};room.players.forEach((p,i)=>{const x=180+(i%4)*260,y=180+Math.floor(i/4)*220;snakes[p.id]={id:p.id,name:p.name,alive:true,score:0,body:[{x,y},{x:x-18,y},{x:x-36,y}],dir:{x:1,y:0},x,y};});
+            room.slither={snakes,food:Array.from({length:160},()=>({x:Math.random()*1800+100,y:Math.random()*1400+100}))};room.started=true;room.finished=false;room.winner=null;room.lastMessage="¡Slither ha comenzado! Come bolitas y evita las cabezas y colas.";cb({ok:true});sendStates(room);return;
+        }
 
         if(room.mode==="impostor"){
             const cfg=room.impostorConfig||{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"};
