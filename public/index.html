@@ -703,47 +703,40 @@ socket.on("room:closed",message=>{
 });
 
 $("createBtn").onclick=()=>{
-    $("createBtn").disabled=true;
-    $("homeMsg").textContent="Conectando y cargando perfil...";
-
-    function createRoom(){
-        socket.emit("room:create",{name:playerName(),mode:$("gameModeSelect").value},result=>{
-            $("createBtn").disabled=false;
-
-            if(!result || !result.ok){
-                $("homeMsg").textContent=result?.error||"No se pudo crear la sala.";
-                return;
-            }
-
-            $("homeMsg").textContent="Sala creada correctamente.";
-        });
-    }
-
-    if(profileReady){
-        createRoom();
-        return;
-    }
-
+    const button=$("createBtn");
+    const message=$("homeMsg");
+    if(button.disabled)return;
     if(!socket.connected){
-        $("createBtn").disabled=false;
-        $("homeMsg").textContent="No hay conexión con el servidor.";
+        message.textContent="No hay conexión con el servidor. Espera a que aparezca 'Conectado' y vuelve a intentarlo.";
         return;
     }
-
-    socket.emit("profile:get",{profileId},result=>{
-        if(!result?.ok){
-            $("createBtn").disabled=false;
-            $("homeMsg").textContent=result?.error||"No se pudo cargar el perfil.";
-            return;
-        }
-
+    button.disabled=true;
+    message.textContent="Preparando tu perfil...";
+    let completed=false;
+    const finish=(text)=>{if(completed)return;completed=true;button.disabled=false;message.textContent=text;};
+    const timeout=setTimeout(()=>finish("El servidor no ha respondido. Comprueba que server.js esté actualizado y reinicia el servidor."),10000);
+    const createRoom=()=>{
+        message.textContent="Creando sala...";
+        socket.timeout(10000).emit("room:create",{name:playerName(),mode:$("gameModeSelect").value},(err,result)=>{
+            clearTimeout(timeout);
+            if(err)return finish("El servidor no ha respondido al crear la sala. Reinicia el servidor y vuelve a probar.");
+            if(!result?.ok)return finish(result?.error||"No se pudo crear la sala.");
+            completed=true;
+            button.disabled=false;
+            message.textContent="Sala creada correctamente. Código: "+result.code;
+        });
+    };
+    if(profileReady){createRoom();return;}
+    socket.timeout(10000).emit("profile:get",{profileId},(err,result)=>{
+        if(err){clearTimeout(timeout);return finish("No se pudo conectar con el perfil. Comprueba la conexión con el servidor.");}
+        if(!result?.ok){clearTimeout(timeout);return finish(result?.error||"No se pudo cargar el perfil.");}
         profile=result.profile;
         profileReady=true;
         updateProfile();
         renderShop();
         renderInventory();
         renderAchievements();
-
+        renderGarden();
         createRoom();
     });
 };
