@@ -273,6 +273,8 @@ function garticViewFor(room,viewerId) {
  return {phase:g.phase,mode:g.mode,sessionId:g.sessionId||0,
  currentPhrase:g.phase==="draw"?(g.mode==="ice"?(icePrompt?.text||""):(assigned?.text||"")):"",
  currentPhraseAuthor:g.mode==="ice"?(icePrompt?.playerName||""):(assigned?.playerName||""),
+ ownPhrase:g.mode==="ice"?((g.prompts||[]).find(item=>item.playerId===viewerId)?.text||""):"",
+ ownPhraseAuthor:g.mode==="ice"?(room.players.find(p=>p.id===viewerId)?.name||""):"",
  mySubmitted:!!g.drawings?.[viewerId],submittedCount:Object.keys(g.drawings||{}).length,
  playerCount:room.players.length,iceIndex:g.iceIndex||0,prompts:g.prompts||[],
  album,albumList,selectedAlbumId:selectedId,revealCount:g.revealCounts?.[selectedId]||0,deadline:g.deadline||null,lastMessage:g.lastMessage||""};
