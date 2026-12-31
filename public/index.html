@@ -1,285 +1,102 @@
-function playerName(){
-    return $("playerName").value.trim()||"Jugador";
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>¿Quién es quién? — Clinty</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--bg:#10101b;--panel:#1b1b2b;--panel2:#24243a;--text:#f4f2ff;--muted:#aaa8c4;--purple:#a879ff;--cyan:#62dff2;--green:#65e8a5;--border:#393650}
+*{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at top,#252044,#10101b 55%);color:var(--text);font-family:system-ui,Segoe UI,sans-serif;min-height:100vh} .wrap{width:min(1120px,94%);margin:24px auto} header,.panel{background:rgba(27,27,43,.96);border:1px solid var(--border);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 12px 35px #0004} header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap} h1,h2,h3,p{margin-top:0} h1{margin-bottom:4px} .muted,.small{color:var(--muted)} .small{font-size:.88rem} button,input,select,textarea{font:inherit;border-radius:10px;border:1px solid var(--border);padding:10px 13px} button{background:var(--purple);color:#171124;font-weight:750;cursor:pointer;border:0} button.secondary{background:#35334b;color:var(--text);border:1px solid var(--border)} button:disabled{opacity:.45;cursor:not-allowed} input,select,textarea{background:#11111d;color:var(--text);width:100%;margin:5px 0 12px} label{display:block;color:var(--muted);font-size:.9rem} .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .row>*{flex:1} .hidden{display:none!important} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px} .player,.shop-item,.achievement{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:center;min-width:0} .avatar{width:78px;height:78px;object-fit:cover;border-radius:50%;border:3px solid var(--purple);background:#333;display:inline-flex;align-items:center;justify-content:center} .character{width:100%;max-width:160px;height:140px;object-fit:contain;background:#151522;border-radius:10px} .character-name{font-weight:750;color:var(--cyan);margin:8px 0} .mystery{font-size:38px;padding:22px} .badge{display:inline-block;background:#4a356e;color:#eadcff;border-radius:20px;padding:4px 10px;font-size:.8rem} .shop-icon,.achievement-icon{font-size:32px} .shop-price{color:#d2a9ff;font-weight:700;margin:10px 0} .equipped,.unlocked{border-color:var(--green)} .achievement-progress{height:8px;background:#111;border-radius:8px;overflow:hidden;margin:10px 0} .achievement-progress>div{height:100%;background:var(--green)} .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px} #drawCanvas{width:min(100%,520px);height:auto;aspect-ratio:1/1;background:white;border:2px solid #777;border-radius:10px;touch-action:none;display:block;margin:10px auto} .tool-active{outline:2px solid var(--cyan)} #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#30244b;border:1px solid var(--purple);padding:12px 18px;border-radius:12px;z-index:20;max-width:90%;box-shadow:0 8px 30px #0008} .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px} .rank-row{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--border)} .sticker-display{font-size:26px} .status{font-size:.85rem;color:var(--cyan)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>🎭 ¿Quién es quién?</h1><div class="muted">Adivina los personajes de tus amigos</div></div><div><div class="status" id="connectionStatus">Conectando…</div><strong>💜 <span id="coinBalance">0</span> Gastersitos</strong><div class="small" id="profileStats"></div></div></header>
+<nav class="nav"><button id="navGame">Juego</button><button id="navShop" class="secondary">Tienda</button><button id="navInventory" class="secondary">Inventario</button><button id="navAchievements" class="secondary">Logros</button></nav>
+<section id="gamePage">
+<div id="home" class="panel"><h2>Entrar a una sala</h2><label>Tu nombre</label><input id="playerName" maxlength="20" placeholder="Jugador"><div class="row"><button id="createBtn">Crear sala</button><div><label>Código de sala</label><input id="roomCode" maxlength="5" placeholder="ABCDE"></div><button id="joinBtn">Unirse</button></div><p id="homeMsg" class="small"></p></div>
+<div id="lobby" class="panel hidden"><div class="row"><div><h2>Sala <span id="codeDisplay"></span></h2><p id="lobbyInfo" class="muted"></p></div><button id="copyBtn" class="secondary">Copiar código</button></div><h3>Jugadores</h3><div id="lobbyPlayers" class="grid"></div><hr><h3>Tu personaje</h3><div class="row"><div><label>Nombre del personaje</label><input id="charName" maxlength="32" placeholder="Nombre"></div><div><label>Imagen</label><input id="charImage" type="file" accept="image/*"></div><button id="addCardBtn">Guardar personaje</button></div><p id="cardMsg" class="small"></p><div id="hostStart"><button id="startBtn" disabled>Empezar partida</button></div><div id="giftPanel" class="panel hidden"><h3>🎁 Regalar Gastersitos</h3><div class="row"><select id="giftTarget"></select><input id="giftAmount" type="number" min="1" max="10000" value="10"><button id="giftBtn">Enviar regalo</button></div><p id="giftMessage" class="small"></p></div></div>
+<div id="game" class="panel hidden"><div class="row"><h2>Ronda <span id="roundNumber">1</span></h2><h2>⏱ <span id="timer">60</span></h2></div><p>Turno de: <strong id="turnName">—</strong></p><p id="gameMsg" class="muted"></p><div id="gamePlayers" class="grid"></div><div id="guessArea" class="row"><input id="guessInput" placeholder="¿Quién eres?"><button id="guessBtn">Adivinar</button></div><div id="waitingArea" class="panel hidden">Espera tu turno…</div><div id="finishedArea" class="panel hidden"><h2 id="finishTitle">Partida terminada</h2><p id="finishText"></p><div id="finalRanking"></div><button id="newGameBtn" class="hidden">Nueva partida</button><p id="hostWait" class="small"></p></div><textarea id="notes" rows="3" placeholder="Tus notas privadas…"></textarea><button id="clearNotes" class="secondary">Borrar notas</button></div>
+</section>
+<section id="shopPage" class="panel hidden"><h2>🛍️ Tienda</h2><div class="toolbar"><button class="categoryBtn" data-category="all">Todo</button><button class="categoryBtn secondary" data-category="sounds">Sonidos</button><button class="categoryBtn secondary" data-category="stickers">Pegatinas</button><button class="categoryBtn secondary" data-category="frames">Marcos</button></div><div id="shopGrid" class="grid"></div><p id="shopMessage" class="small"></p></section>
+<section id="inventoryPage" class="panel hidden"><h2>🎒 Inventario</h2><div id="inventoryGrid" class="grid"></div><p id="inventoryMessage" class="small"></p></section>
+<section id="achievementsPage" class="panel hidden"><h2>🏆 Logros</h2><div id="achievementGrid" class="grid"></div></section>
+<section class="panel"><h2>🎨 Editor de avatar</h2><div class="toolbar"><button id="pencilTool" class="tool-active">Lápiz</button><button id="bucketTool" class="secondary">Relleno</button><button id="undoBtn" class="secondary">Deshacer</button><button id="clearCanvas" class="secondary">Limpiar</button></div><div class="row"><label>Color<input id="brushColor" type="color" value="#6b42a8"></label><label>Tamaño<input id="brushSize" type="range" min="1" max="30" value="5"></label></div><canvas id="drawCanvas" width="400" height="400"></canvas><button id="saveAvatar">Guardar avatar en la sala</button><p id="avatarMsg" class="small"></p></section>
+</div><div id="toast" class="hidden"></div>
+<script>
+// Estado principal de la aplicación
+const $ = id => document.getElementById(id);
+const socket = io();
+let room = null;
+let profile = null;
+let profileReady = false;
+let profileId = localStorage.getItem("quienquien_profile_id");
+if (!profileId) {
+    profileId = (crypto.randomUUID ? crypto.randomUUID() : "profile-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+    localStorage.setItem("quienquien_profile_id", profileId);
 }
+let currentCategory = "all";
+let undoStack = [];
+let tool = "pencil";
+let drawing = false;
+let lastPoint = null;
+let timerLoop = null;
 
-function avatarHTML(player,size=90){
-    const avatar=player.avatar;
-    if(avatar){
-        return `<img class="avatar" style="width:${size}px;height:${size}px" src="${avatar}" alt="Avatar">`;
-    }
-    return `<div class="avatar" style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;font-size:35px">👤</div>`;
+function esc(value) {
+    return String(value ?? "").replace(/[&<>\"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;", "'":"&#39;"}[ch]));
 }
-
-function renderLobby(){
-    if(!room)return;
-
-    $("home").classList.add("hidden");
-    $("lobby").classList.remove("hidden");
-    $("game").classList.add("hidden");
-
-    $("codeDisplay").textContent=room.code;
-    $("lobbyPlayers").innerHTML=room.players.map(p=>`
-        <div class="player">
-            ${avatarHTML(p)}
-            <h3>${esc(p.name)}</h3>
-            <div class="muted small">${p.isHost?"👑 Anfitrión":"Jugador"}</div>
-            ${p.id===socket.id?'<div class="badge">TÚ</div>':""}
-        </div>
-    `).join("");
-
-    const isHost=room.hostId===socket.id;
-    $("hostStart").classList.toggle("hidden",!isHost);
-    $("startBtn").disabled=!isHost||room.players.length<2;
-
-    $("lobbyInfo").textContent=room.players.length<2
-        ?"Necesitáis al menos 2 jugadores para empezar."
-        :isHost?"¡Ya podéis empezar!":"Esperando a que el anfitrión empiece.";
-
-    $("giftPanel").classList.toggle("hidden",!isHost);
-    if(isHost){
-        const previous=$("giftTarget").value;
-        $("giftTarget").innerHTML=room.players
-            .filter(p=>p.id!==socket.id)
-            .map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`)
-            .join("");
-        if([...$("giftTarget").options].some(o=>o.value===previous)){
-            $("giftTarget").value=previous;
-        }
-    }
+function toast(message) {
+    const el = $("toast");
+    if (!el) return;
+    el.textContent = String(message ?? "");
+    el.classList.remove("hidden");
+    clearTimeout(el._hideTimer);
+    el._hideTimer = setTimeout(() => el.classList.add("hidden"), 3200);
 }
-
-function renderGame(){
-    if(!room)return;
-
-    $("home").classList.add("hidden");
-    $("lobby").classList.add("hidden");
-    $("game").classList.remove("hidden");
-
-    $("roundNumber").textContent=room.round||1;
-    $("turnName").textContent=room.currentTurnName||"—";
-    $("timer").textContent=room.timeLeft??60;
-
-    $("gameMsg").textContent=room.message||"¡Descubre quién eres!";
-    $("gamePlayers").innerHTML=room.players.map(p=>{
-        const isMe=p.id===socket.id;
-        const isGuessed=p.guessed;
-        const showCharacter=!isMe||isGuessed;
-
-        return `
-            <div class="player">
-                ${avatarHTML(p,65)}
-                <h3>${esc(p.name)}</h3>
-                ${showCharacter&&p.character?`
-                    <img class="character" src="${p.character.image}" alt="${esc(p.character.name)}">
-                    <div class="character-name">${esc(p.character.name)}</div>
-                `:`
-                    <div class="mystery">❓<small>${isMe?"TU PERSONAJE":"Oculto"}</small></div>
-                `}
-                <div class="small ${isGuessed?"badge":"muted"}">
-                    ${isGuessed?"✅ Adivinado":p.done?"Turno completado":"Jugando"}
-                </div>
-            </div>
-        `;
-    }).join("");
-
-    const myTurn=room.currentTurnId===socket.id;
-    const finished=room.finished;
-    $("guessArea").classList.toggle("hidden",!myTurn||finished||room.players.find(p=>p.id===socket.id)?.guessed);
-    $("waitingArea").classList.toggle("hidden",myTurn||finished);
-    $("finishedArea").classList.toggle("hidden",!finished);
-
-    if(finished){
-        $("finishTitle").textContent=room.finishTitle||"Partida terminada";
-        $("finishText").textContent=room.finishText||"";
-        $("finalRanking").innerHTML=(room.ranking||[]).map((p,i)=>`
-            <div class="rank-row">
-                <span>${i+1}. ${esc(p.name)}</span>
-                <strong>${p.points||0} puntos</strong>
-            </div>
-        `).join("");
-
-        const isHost=room.hostId===socket.id;
-        $("newGameBtn").classList.toggle("hidden",!isHost);
-        $("hostWait").textContent=isHost?"Puedes iniciar una nueva partida.":"Esperando a que el anfitrión inicie otra partida.";
-    }
+function updateProfile() {
+    if (!profile) return;
+    $("coinBalance").textContent = Number(profile.coins || 0).toLocaleString("es-ES");
+    $("profileStats").textContent = `Partidas: ${profile.totalGames || 0} · Aciertos: ${profile.totalGuesses || 0} · Victorias: ${profile.totalWins || 0}`;
 }
-
-socket.on("room:update",data=>{
-    room=data;
-    if(room.started)renderGame();
-    else renderLobby();
-});
-
-socket.on("room:error",message=>{
-    $("homeMsg").textContent=message;
-    $("lobbyInfo").textContent=message;
-    toast(message);
-});
-
-socket.on("room:closed",message=>{
-    room=null;
-    $("home").classList.remove("hidden");
-    $("lobby").classList.add("hidden");
-    $("game").classList.add("hidden");
-    $("homeMsg").textContent=message||"La sala se ha cerrado.";
-    toast(message||"La sala se ha cerrado.");
-});
-
-socket.on("game:timer",data=>{
-    $("timer").textContent=data.timeLeft;
-});
-
-socket.on("game:message",message=>{
-    $("gameMsg").textContent=message;
-});
-
-socket.on("game:finished",data=>{
-    if(room){
-        room.finished=true;
-        room.finishTitle=data.title;
-        room.finishText=data.text;
-        room.ranking=data.ranking;
-        renderGame();
-    }
-    refreshProfile();
-});
-
-$("createBtn").onclick=()=>{
-    $("createBtn").disabled=true;
-    $("homeMsg").textContent="Conectando y cargando perfil...";
-
-    function createRoom(){
-        socket.emit("room:create",{name:playerName()},result=>{
-            $("createBtn").disabled=false;
-
-            if(!result || !result.ok){
-                $("homeMsg").textContent=result?.error||"No se pudo crear la sala.";
-                return;
-            }
-
-            $("homeMsg").textContent="Sala creada correctamente.";
-        });
-    }
-
-    if(profileReady){
-        createRoom();
-        return;
-    }
-
-    if(!socket.connected){
-        $("createBtn").disabled=false;
-        $("homeMsg").textContent="No hay conexión con el servidor.";
-        return;
-    }
-
-    socket.emit("profile:get",{profileId},result=>{
-        if(!result?.ok){
-            $("createBtn").disabled=false;
-            $("homeMsg").textContent=result?.error||"No se pudo cargar el perfil.";
-            return;
-        }
-
-        profile=result.profile;
-        profileReady=true;
+function refreshProfile() {
+    if (!socket.connected) return;
+    socket.emit("profile:get", { profileId }, result => {
+        if (!result?.ok) return;
+        profile = result.profile;
+        profileReady = true;
         updateProfile();
         renderShop();
         renderInventory();
         renderAchievements();
-
-        createRoom();
     });
-};
-
-$("joinBtn").onclick=()=>{
-    if(!profileReady)return $("homeMsg").textContent="Cargando perfil...";
-
-    socket.emit("room:join",{
-        code:$("roomCode").value.trim().toUpperCase(),
-        name:playerName()
-    },result=>{
-        if(!result.ok)$("homeMsg").textContent=result.error;
-        else $("homeMsg").textContent="Uniéndote a la sala...";
-    });
-};
-
-$("copyBtn").onclick=()=>{
-    if(!room)return;
-    navigator.clipboard.writeText(room.code)
-        .then(()=>toast("Código copiado: "+room.code))
-        .catch(()=>toast("Código: "+room.code));
-};
-
-$("startBtn").onclick=()=>{
-    socket.emit("room:start",{},result=>{
-        if(!result.ok)toast(result.error);
-    });
-};
-
-$("newGameBtn").onclick=()=>{
-    socket.emit("room:newGame",{},result=>{
-        if(!result.ok)toast(result.error);
-    });
-};
-
-$("guessBtn").onclick=()=>{
-    const guess=$("guessInput").value.trim();
-    if(!guess)return toast("Escribe un nombre primero.");
-
-    socket.emit("game:guess",{guess},result=>{
-        if(!result.ok){
-            toast(result.error);
-            return;
-        }
-        $("guessInput").value="";
-        $("gameMsg").textContent=result.message;
-    });
-};
-
-$("guessInput").addEventListener("keydown",e=>{
-    if(e.key==="Enter")$("guessBtn").click();
-});
-
-$("giftBtn").onclick=()=>{
-    const targetId=$("giftTarget").value;
-    const amount=Number($("giftAmount").value);
-
-    if(!targetId)return $("giftMessage").textContent="No hay ningún jugador seleccionado.";
-    if(!Number.isInteger(amount)||amount<1||amount>10000){
-        return $("giftMessage").textContent="La cantidad debe estar entre 1 y 10.000.";
-    }
-
-    $("giftBtn").disabled=true;
-    $("giftMessage").textContent="Enviando regalo...";
-
-    socket.emit("room:giveCoins",{targetId,amount},result=>{
-        $("giftBtn").disabled=false;
-
-        if(!result?.ok){
-            $("giftMessage").textContent=result?.error||"No se pudo enviar el regalo.";
-            return;
-        }
-
-        $("giftMessage").textContent=`Has enviado ${result.amount} Gastersitos a ${result.targetName}.`;
-        refreshProfile();
-    });
-};
-
-socket.on("coins:gifted",data=>{
+}
+socket.on("connect", () => {
+    $("connectionStatus").textContent = "Conectado";
     refreshProfile();
-    toast(`🎁 Has recibido ${data.amount} Gastersitos de ${data.fromName||"un jugador"}.`);
 });
-     // Regalos de Gastersitos enviados por el creador de la sala.
-socket.on("coins:gifted",data=>{
-    if(data.profile){
-        profile=data.profile;
-        profileReady=true;
-        updateProfile();
-        renderShop();
-        renderInventory();
-        renderAchievements();
-    }
-    toast("💜 Has recibido "+Number(data.amount||0).toLocaleString("es-ES")+
-        " Gastersitos de "+(data.from||"el anfitrión")+".");
+socket.on("disconnect", () => {
+    $("connectionStatus").textContent = "Desconectado · reconectando…";
+});
+socket.on("coins:gifted", data => {
+    if (data?.profile) profile = data.profile;
+    profileReady = !!profile;
+    updateProfile();
+    renderShop();
+    renderInventory();
+    renderAchievements();
+    toast(`🎁 Has recibido ${Number(data?.amount || 0).toLocaleString("es-ES")} Gastersitos de ${data?.from || "el anfitrión"}.`);
+});
+socket.on("achievements:unlocked", data => {
+    if (data?.profile) profile = data.profile;
+    else if (data?.achievement) refreshProfile();
+    profileReady = !!profile;
+    updateProfile();
+    renderAchievements();
+    renderShop();
+    renderInventory();
+    const names = data?.achievements?.map(a => a.name) || [data?.achievement?.name].filter(Boolean);
+    if (names.length) toast("🏆 Logro desbloqueado: " + names.join(", "));
 });
 
 function navigate(page){
