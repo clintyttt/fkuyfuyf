@@ -1,4 +1,3 @@
-
 const express = require("express");
 const http = require("http");
 const path = require("path");
@@ -29,7 +28,6 @@ const SHOP_ITEMS = [
     {id:"sound_ghost",name:"Ghost Noise",description:"A mysterious ghost sound.",category:"sounds",price:90,icon:"👻"},
     {id:"sound_8bit",name:"8-Bit",description:"Retro arcade sound.",category:"sounds",price:55,icon:"🎮"},
     {id:"sound_laugh",name:"Laugh",description:"A funny laugh sound.",category:"sounds",price:75,icon:"😂"},
-
     {id:"sticker_ghost",name:"Ghost Sticker",description:"A cute ghost.",category:"stickers",price:40,icon:"👻"},
     {id:"sticker_skull",name:"Skull Sticker",description:"A mysterious skull.",category:"stickers",price:55,icon:"💀"},
     {id:"sticker_star",name:"Star Sticker",description:"A shining star.",category:"stickers",price:35,icon:"⭐"},
@@ -38,7 +36,6 @@ const SHOP_ITEMS = [
     {id:"sticker_gaster",name:"Gaster Sticker",description:"A mysterious visitor.",category:"stickers",price:150,icon:"☠️"},
     {id:"sticker_crown",name:"Crown Sticker",description:"For a true champion.",category:"stickers",price:110,icon:"👑"},
     {id:"sticker_sparkle",name:"Sparkle Sticker",description:"Shiny decoration.",category:"stickers",price:65,icon:"🌟"},
-
     {id:"frame_gold",name:"Golden Frame",description:"A luxurious golden frame.",category:"frames",price:120,icon:"🏆"},
     {id:"frame_purple",name:"Purple Frame",description:"A beautiful purple frame.",category:"frames",price:90,icon:"💜"},
     {id:"frame_cyan",name:"Cyber Frame",description:"A futuristic cyan frame.",category:"frames",price:100,icon:"💠"},
@@ -46,14 +43,35 @@ const SHOP_ITEMS = [
     {id:"frame_rainbow",name:"Rainbow Frame",description:"A colourful frame.",category:"frames",price:200,icon:"🌈"},
     {id:"frame_dark",name:"Dark Frame",description:"A mysterious dark frame.",category:"frames",price:150,icon:"🌑"},
     {id:"frame_emerald",name:"Emerald Frame",description:"An emerald green frame.",category:"frames",price:130,icon:"💚"},
-    {id:"frame_gaster",name:"Gaster Frame",description:"A strange frame from another world.",category:"frames",price:250,icon:"☠️"}
+    {id:"frame_gaster",name:"Gaster Frame",description:"A strange frame from another world.",category:"frames",price:250,icon:"☠️"},
+    {id:"sound_glitch",name:"Glitch Signal",description:"A corrupted digital signal.",category:"sounds",price:125,icon:"📡"},
+    {id:"sound_orbit",name:"Orbit",description:"A tiny cosmic melody.",category:"sounds",price:140,icon:"🪐"},
+    {id:"sound_coin",name:"Coin Drop",description:"A classic arcade reward.",category:"sounds",price:95,icon:"🪙"},
+    {id:"sound_bubble",name:"Bubble Pop",description:"A bubbly little sound.",category:"sounds",price:80,icon:"🫧"},
+    {id:"sticker_moon",name:"Moon Sticker",description:"A little moon for your profile.",category:"stickers",price:75,icon:"🌙"},
+    {id:"sticker_flame",name:"Flame Sticker",description:"A blazing decoration.",category:"stickers",price:90,icon:"🔥"},
+    {id:"sticker_cat",name:"Cat Sticker",description:"A mysterious little cat.",category:"stickers",price:65,icon:"🐈"},
+    {id:"sticker_mushroom",name:"Mushroom Sticker",description:"A rare forest friend.",category:"stickers",price:85,icon:"🍄"},
+    {id:"sticker_robot",name:"Robot Sticker",description:"Beep boop!",category:"stickers",price:100,icon:"🤖"},
+    {id:"frame_sunset",name:"Sunset Frame",description:"Warm sunset colours.",category:"frames",price:145,icon:"🌅"},
+    {id:"frame_ice",name:"Ice Frame",description:"Cold and bright.",category:"frames",price:145,icon:"🧊"},
+    {id:"frame_neon",name:"Neon Frame",description:"A bright arcade frame.",category:"frames",price:180,icon:"💡"},
+    {id:"frame_void",name:"Void Frame",description:"A frame from the void.",category:"frames",price:220,icon:"🕳️"}
 ];
 
 const ACHIEVEMENTS = [
     {id:"bronze",name:"First Steps",subtitle:"Bronze",description:"Adivina 1 personaje.",requirement:1,reward:25,icon:"🥉"},
     {id:"silver",name:"Getting Smarter",subtitle:"Silver",description:"Adivina 10 personajes.",requirement:10,reward:75,icon:"🥈"},
     {id:"gold",name:"Master Detective",subtitle:"Gold",description:"Adivina 30 personajes.",requirement:30,reward:150,icon:"🥇"},
-    {id:"secret17",name:"17",subtitle:"SECRET ACHIEVEMENT",description:'Pon a "Gaster" como personaje.',requirement:null,reward:200,icon:"❓",secret:true}
+    {id:"secret17",name:"17",subtitle:"SECRET ACHIEVEMENT",description:'Pon a "Gaster" como personaje.',requirement:null,reward:200,icon:"❓",secret:true},
+    {id:"guess50",name:"Rastreador experto",subtitle:"PLATINO",description:"Adivina 50 personajes.",requirement:50,stat:"totalGuesses",reward:250,icon:"🔍"},
+    {id:"guess100",name:"Leyenda detectivesca",subtitle:"DIAMANTE",description:"Adivina 100 personajes.",requirement:100,stat:"totalGuesses",reward:500,icon:"💎"},
+    {id:"games5",name:"Ya eres habitual",subtitle:"BRONCE",description:"Completa 5 partidas.",requirement:5,stat:"totalGames",reward:100,icon:"🎮"},
+    {id:"games10",name:"No te cansas",subtitle:"PLATA",description:"Completa 10 partidas.",requirement:10,stat:"totalGames",reward:200,icon:"🕹️"},
+    {id:"games25",name:"Veterano del misterio",subtitle:"ORO",description:"Completa 25 partidas.",requirement:25,stat:"totalGames",reward:400,icon:"🏅"},
+    {id:"wins10",name:"Jugador constante",subtitle:"ORO",description:"Completa 10 partidas.",requirement:10,stat:"totalWins",reward:250,icon:"👑"},
+    {id:"avatar",name:"Cambio de look",subtitle:"BRONCE",description:"Guarda tu primer avatar.",requirement:null,reward:40,icon:"🎨"},
+    {id:"click1000",name:"Dedo veloz",subtitle:"PLATA",description:"Haz 1.000 clics en el minijuego.",requirement:1000,stat:"totalClicks",reward:150,icon:"🖱️"}
 ];
 
 let database = {version:2,profiles:{}};
@@ -90,6 +108,7 @@ function getProfile(id) {
             totalWins:0,
             totalGames:0,
             totalGuesses:0,
+            totalClicks:0,
             achievements:[]
         };
     }
@@ -103,6 +122,7 @@ function getProfile(id) {
     p.totalWins = Number(p.totalWins)||0;
     p.totalGames = Number(p.totalGames)||0;
     p.totalGuesses = Number(p.totalGuesses)||0;
+    p.totalClicks = Number(p.totalClicks)||0;
 
     return p;
 }
@@ -115,6 +135,7 @@ function profilePayload(p) {
         totalWins:p.totalWins,
         totalGames:p.totalGames,
         totalGuesses:p.totalGuesses,
+        totalClicks:p.totalClicks,
         achievements:p.achievements,
         catalog:SHOP_ITEMS,
         achievementCatalog:ACHIEVEMENTS
@@ -139,8 +160,10 @@ function checkAchievements(profile) {
     for (const achievement of ACHIEVEMENTS) {
         if (achievement.secret) continue;
 
+        const stat = achievement.stat || "totalGuesses";
         if (
-            profile.totalGuesses >= achievement.requirement &&
+            achievement.requirement !== null &&
+            Number(profile[stat] || 0) >= achievement.requirement &&
             !profile.achievements.includes(achievement.id)
         ) {
             const result = unlockAchievement(profile,achievement.id);
@@ -167,178 +190,213 @@ function shuffle(array) {
 
 // NOMÉS ES CRIDA QUAN COMENÇA UNA PARTIDA NOVA.
 function distribute(room) {
-    const players=room.players;
-    if(players.length<2)return false;
+    const players = room.players;
+    const ids = players.map(p => p.id);
 
-    let shuffled;
-    do {
-        shuffled=shuffle(players);
-    } while(players.some((p,i)=>p.id===shuffled[i].id));
+    if (ids.length < 2) return false;
 
-    room.assignments={};
+    const previous = {...room.assignments};
+    let chosen = null;
 
-    players.forEach((player,i)=>{
-        room.assignments[player.id]=shuffled[i].id;
-    });
+    // Busca una permutació sense que ningú rebi el seu propi personatge.
+    // També intenta que el repartiment sigui diferent de la partida anterior.
+    for (let attempt = 0; attempt < 5000; attempt++) {
+        const shuffled = shuffle(ids);
+        const candidate = {};
 
+        for (let i = 0; i < ids.length; i++) {
+            candidate[ids[i]] = shuffled[i];
+        }
+
+        const valid = ids.every(id => candidate[id] !== id);
+        if (!valid) continue;
+
+        const changed = ids.every(id => candidate[id] !== previous[id]);
+
+        if (changed || ids.length === 2) {
+            chosen = candidate;
+            break;
+        }
+
+        if (!chosen) chosen = candidate;
+    }
+
+    if (!chosen) {
+        // Alternativa cíclica segura: nadie recibe su propio personaje.
+        chosen = {};
+        for (let i = 0; i < ids.length; i++) {
+            chosen[ids[i]] = ids[(i + 1) % ids.length];
+        }
+    }
+
+    room.assignments = chosen;
     return true;
+}
+
+function publicPlayer(player) {
+    return {
+        id:player.id,
+        name:player.name,
+        avatar:player.avatar
+    };
+}
+
+function getState(room, socketId) {
+    const player = room.players.find(p=>p.id===socketId);
+    const assignedOwner = room.assignments[socketId];
+    const assignedCard = assignedOwner ? room.cards[assignedOwner] : null;
+
+    return {
+        code:room.code,
+        players:room.players.map(publicPlayer),
+        cards:Object.fromEntries(
+            Object.entries(room.cards).map(([id,card])=>[
+                id,{name:card.name,image:card.image}
+            ])
+        ),
+        started:room.started,
+        finished:room.finished,
+        winner:room.winner,
+        turnIndex:room.turnIndex,
+        currentTurn:room.players[room.turnIndex]?.id || null,
+        deadline:room.deadline,
+        guessed:room.guessed,
+        roundDone:room.roundDone,
+        rankings:room.rankings,
+        rewards:room.rewards,
+        round:room.round,
+        lastMessage:room.lastMessage,
+        isHost:room.hostId===socketId,
+        myCharacter:player && room.guessed.includes(socketId) && assignedCard
+            ? {name:assignedCard.name,image:assignedCard.image}
+            : null
+    };
+}
+
+function sendStates(room) {
+    for(const player of room.players) {
+        io.to(player.id).emit("room:state",getState(room,player.id));
+    }
 }
 
 function startTimer(room) {
     room.deadline=Date.now()+TURN_SECONDS*1000;
-}
-
-function sendStates(room) {
-    for(const viewer of room.players) {
-        const visiblePlayers=room.players.map(player=>{
-            const owner=room.assignments[player.id];
-            const card=room.cards[owner];
-
-            return {
-                id:player.id,
-                name:player.name,
-                avatar:player.avatar||null,
-                isMe:player.id===viewer.id,
-                character:room.started && player.id!==viewer.id && card
-                    ?{name:card.name,image:card.image}:null,
-                hasCard:!!room.cards[player.id],
-                guessed:room.guessed.includes(player.id),
-                rank:room.rankings.findIndex(e=>e.playerId===player.id)+1
-            };
-        });
-
-        const client=io.sockets.sockets.get(viewer.id);
-
-        if(client&&client.connected) {
-            client.emit("room:update",{
-                code:room.code,
-                players:visiblePlayers,
-                hostId:room.hostId,
-                started:room.started,
-                finished:room.finished,
-                winner:room.winner,
-                turnPlayerId:room.players[room.turnIndex]?.id||null,
-                deadline:room.deadline,
-                lastMessage:room.lastMessage,
-                cardsCount:Object.keys(room.cards).length,
-                round:room.round,
-                rankings:room.rankings,
-                rewards:room.rewards
-            });
-        }
-    }
-}
-
-function finishMatch(room) {
-    room.started=false;
-    room.finished=true;
-    room.deadline=null;
-    room.rewards={};
-
-    room.rankings.forEach((entry,index)=>{
-        const player=room.players.find(p=>p.id===entry.playerId);
-        if(!player)return;
-
-        const profile=getProfile(player.profileId);
-        if(!profile)return;
-
-        const reward=[100,75,50][index]??25;
-        profile.coins+=reward;
-        profile.totalWins++;
-        profile.totalGames++;
-        room.rewards[player.id]=reward;
-    });
-
-    saveDatabase();
-
-    room.winner=room.rankings[0]?.playerId||null;
-    room.lastMessage="¡Todos han adivinado su personaje! ¡Partida completada!";
     sendStates(room);
 }
 
-// NO ES NECESSARI TORNAR A REPARTIR ELS PERSONATGES.
-function nextTurn(room,message) {
-    room.lastMessage=message;
+function finishMatch(room) {
+    if(room.finished)return;
 
-    const total=room.players.length;
+    room.started=false;
+    room.finished=true;
+    room.deadline=null;
 
-    for(let i=1;i<=total;i++) {
-        const index=(room.turnIndex+i)%total;
-        const player=room.players[index];
+    const winner=room.rankings[0] || null;
+    room.winner=winner ? winner.playerId : null;
 
-        if(player && !room.guessed.includes(player.id) &&
-           !room.roundDone.includes(player.id)) {
-            room.turnIndex=index;
-            startTimer(room);
-            sendStates(room);
-            return;
+    for(const player of room.players) {
+        const profile=getProfile(player.profileId);
+        if(!profile)continue;
+
+        profile.totalGames++;
+        profile.totalWins++;
+
+        const unlocked=checkAchievements(profile);
+        room.rewards[player.id]={
+            coins:0,
+            achievements:unlocked.map(a=>a.id)
+        };
+
+        if(unlocked.length) {
+            io.to(player.id).emit("achievements:unlocked",{
+                achievements:unlocked,
+                profile:profilePayload(profile)
+            });
         }
     }
 
-    const remaining=room.players.filter(p=>!room.guessed.includes(p.id));
+    if(winner) {
+        const winnerPlayer=room.players.find(p=>p.id===winner.playerId);
+        const profile=winnerPlayer&&getProfile(winnerPlayer.profileId);
 
-    if(remaining.length===0) {
-        finishMatch(room);
-        return;
+        if(profile) {
+            profile.coins+=50;
+            room.rewards[winner.playerId].coins=50;
+        }
     }
 
-    // Nova ronda. Les assignacions NO es modifiquen.
-    room.round++;
-    room.roundDone=[];
-
-    room.turnIndex=room.players.findIndex(
-        p=>!room.guessed.includes(p.id)
-    );
-
-    room.lastMessage="¡RONDA "+room.round+"! Los personajes siguen siendo los mismos.";
-    startTimer(room);
+    saveDatabase();
+    room.lastMessage=winner
+        ? "¡Partida terminada! Ganador: "+winner.name
+        : "¡Partida terminada!";
     sendStates(room);
 }
 
 function finishTurn(room,message) {
-    const current=room.players[room.turnIndex];
-    if(!current)return;
+    if(!room.started)return;
 
-    if(!room.roundDone.includes(current.id)) {
+    const current=room.players[room.turnIndex];
+    if(current&&!room.roundDone.includes(current.id)) {
         room.roundDone.push(current.id);
     }
 
-    nextTurn(room,message);
+    room.lastMessage=message;
+
+    const next=getNextTurnIndex(room);
+
+    if(next!==-1) {
+        room.turnIndex=next;
+        startTimer(room);
+        return;
+    }
+
+    room.round++;
+    room.roundDone=[];
+    room.turnIndex=(room.turnIndex+1)%room.players.length;
+    startTimer(room);
 }
 
 io.on("connection",socket=>{
+    socket.data.room=null;
+    socket.data.profileId=null;
+    socket.data.clickClaimWindow=Date.now();
+    socket.data.clickClaimed=0;
 
-    socket.on("profile:get",({profileId},cb)=>{
+    socket.on("profile:load",({profileId},cb)=>{
         const profile=getProfile(profileId);
         if(!profile)return cb({ok:false,error:"Perfil no válido."});
+
         socket.data.profileId=profileId;
+        saveDatabase();
         cb({ok:true,profile:profilePayload(profile)});
     });
 
     socket.on("shop:buy",({itemId},cb)=>{
         const profile=getProfile(socket.data.profileId);
-        if(!profile)return cb({ok:false,error:"Perfil no disponible."});
+        if(!profile)return cb({ok:false,error:"Perfil no cargado."});
 
         const item=SHOP_ITEMS.find(i=>i.id===itemId);
-        if(!item)return cb({ok:false,error:"Objeto inexistente."});
-        if(profile.inventory.includes(item.id))
+        if(!item)return cb({ok:false,error:"Objeto no válido."});
+        if(profile.inventory.includes(itemId))
             return cb({ok:false,error:"Ya tienes este objeto."});
         if(profile.coins<item.price)
             return cb({ok:false,error:"No tienes suficientes Gastersitos."});
 
         profile.coins-=item.price;
-        profile.inventory.push(item.id);
+        profile.inventory.push(itemId);
+
         saveDatabase();
         cb({ok:true,profile:profilePayload(profile)});
     });
 
     socket.on("shop:equip",({itemId},cb)=>{
         const profile=getProfile(socket.data.profileId);
-        if(!profile)return cb({ok:false,error:"Perfil no disponible."});
+        if(!profile)return cb({ok:false,error:"Perfil no cargado."});
+        if(!profile.inventory.includes(itemId))
+            return cb({ok:false,error:"No tienes este objeto."});
 
         const item=SHOP_ITEMS.find(i=>i.id===itemId);
-        if(!item||!profile.inventory.includes(itemId))
-            return cb({ok:false,error:"No tienes este objeto."});
+        if(!item)return cb({ok:false,error:"Objeto no válido."});
 
         const slot={sounds:"sound",frames:"frame",stickers:"sticker"}[item.category];
         if(!slot)return cb({ok:false,error:"Categoría no válida."});
@@ -442,6 +500,12 @@ io.on("connection",socket=>{
             return cb({ok:false,error:"Imagen no válida."});
 
         player.avatar=image;
+        const profile = getProfile(socket.data.profileId);
+        const achievement = profile && unlockAchievement(profile, "avatar");
+        if (achievement) {
+            saveDatabase();
+            socket.emit("achievement:unlocked", {achievement, coins:profile.coins});
+        }
         sendStates(room);
         cb({ok:true});
     });
@@ -462,7 +526,6 @@ io.on("connection",socket=>{
 
         room.cards[socket.id]={name:cleanName,image};
 
-        // Logro secreto: el jugador que sube Gaster.
         if(cleanName.toLowerCase()==="gaster") {
             const profile=getProfile(socket.data.profileId);
             const achievement=profile&&unlockAchievement(profile,"secret17");
@@ -590,6 +653,43 @@ io.on("connection",socket=>{
 
         finishTurn(room,current.name+" ha fallado. Pierde el turno.");
         cb({ok:true,correct:false});
+    });
+
+    socket.on("clicker:claim",({clicks},cb)=>{
+        const profile=getProfile(socket.data.profileId);
+        if(!profile)return cb({ok:false,error:"Perfil no cargado."});
+
+        const now=Date.now();
+        if(now-socket.data.clickClaimWindow>=60000) {
+            socket.data.clickClaimWindow=now;
+            socket.data.clickClaimed=0;
+        }
+
+        const amount=Math.max(0,Math.min(100,Math.floor(Number(clicks)||0)));
+        if(!amount)return cb({ok:false,error:"No hay clics."});
+
+        const allowed=Math.min(amount,600-socket.data.clickClaimed);
+        if(allowed<=0)return cb({ok:false,error:"Límite temporal alcanzado."});
+
+        socket.data.clickClaimed+=allowed;
+        profile.totalClicks+=allowed;
+
+        const earned=Math.floor(profile.totalClicks/100);
+        const previousEarned=Math.floor((profile.totalClicks-allowed)/100);
+        const coinsEarned=earned-previousEarned;
+
+        profile.coins+=coinsEarned;
+        const unlocked=checkAchievements(profile);
+
+        saveDatabase();
+
+        cb({
+            ok:true,
+            accepted:allowed,
+            coinsEarned,
+            profile:profilePayload(profile),
+            achievements:unlocked
+        });
     });
 
     socket.on("disconnect",()=>{
