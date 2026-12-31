@@ -650,13 +650,13 @@ io.on("connection",socket=>{
         const now=Date.now();if(now-(socket.data.lastFishCatch||0)<1800)return reply({ok:false,error:"Espera a que pique otro pez."});
         socket.data.lastFishCatch=now;
         const fishTable=[
-          {id:"minnow",name:"Pececillo",emoji:"🐟",rarity:"Común",weight:15},{id:"carp",name:"Carpa",emoji:"🐠",rarity:"Común",weight:14},{id:"sardine",name:"Sardina",emoji:"🐟",rarity:"Común",weight:13},{id:"anchovy",name:"Boquerón",emoji:"🐟",rarity:"Común",weight:12},{id:"mackerel",name:"Caballa",emoji:"🐟",rarity:"Común",weight:11},
-          {id:"puffer",name:"Pez globo",emoji:"🐡",rarity:"Poco común",weight:9},{id:"crab",name:"Cangrejo",emoji:"🦀",rarity:"Poco común",weight:8},{id:"shrimp",name:"Gamba",emoji:"🦐",rarity:"Poco común",weight:8},{id:"jellyfish",name:"Medusa",emoji:"🪼",rarity:"Poco común",weight:7},{id:"clownfish",name:"Pez payaso",emoji:"🐠",rarity:"Poco común",weight:7},
-          {id:"squid",name:"Calamar",emoji:"🦑",rarity:"Raro",weight:5},{id:"tropical",name:"Pez tropical",emoji:"🐠",rarity:"Raro",weight:5},{id:"octopus",name:"Pulpo",emoji:"🐙",rarity:"Raro",weight:4},{id:"turtle",name:"Tortuga marina",emoji:"🐢",rarity:"Raro",weight:4},{id:"angelfish",name:"Pez ángel",emoji:"🐠",rarity:"Raro",weight:4},
-          {id:"golden",name:"Pez dorado",emoji:"🐟",rarity:"Épico",weight:2},{id:"swordfish",name:"Pez espada",emoji:"🐟",rarity:"Épico",weight:2},{id:"dolphin",name:"Delfín",emoji:"🐬",rarity:"Épico",weight:2},{id:"shark",name:"Mini tiburón",emoji:"🦈",rarity:"Legendario",weight:1},{id:"whale",name:"Ballena",emoji:"🐳",rarity:"Legendario",weight:1},{id:"dragonfish",name:"Pez dragón",emoji:"🐉",rarity:"Mítico",weight:0.35}
+            {id:"minnow",name:"Pececillo",emoji:"🐟",rarity:"Común"},{id:"carp",name:"Carpa",emoji:"🐠",rarity:"Común"},
+            {id:"puffer",name:"Pez globo",emoji:"🐡",rarity:"Poco común"},{id:"crab",name:"Cangrejo",emoji:"🦀",rarity:"Poco común"},
+            {id:"squid",name:"Calamar",emoji:"🦑",rarity:"Raro"},{id:"tropical",name:"Pez tropical",emoji:"🐠",rarity:"Raro"},
+            {id:"golden",name:"Pez dorado",emoji:"🐟",rarity:"Épico"},{id:"shark",name:"Mini tiburón",emoji:"🦈",rarity:"Legendario"}
         ];
-        const total=fishTable.reduce((sum,f)=>sum+f.weight,0);let roll=Math.random()*total,fish=fishTable[0];for(const candidate of fishTable){roll-=candidate.weight;if(roll<=0){fish=candidate;break;}}
-        const caught={...fish};delete caught.weight;caught.caughtAt=now;profile.fishGallery.push(caught);profile.fishGallery=profile.fishGallery.slice(-100);saveDatabase();
+        const roll=Math.random();const fish=roll<.48?fishTable[Math.floor(Math.random()*2)]:roll<.76?fishTable[2+Math.floor(Math.random()*2)]:roll<.94?fishTable[4+Math.floor(Math.random()*2)]:roll<.99?fishTable[6]:fishTable[7];
+        const caught={...fish,caughtAt:now};profile.fishGallery.push(caught);profile.fishGallery=profile.fishGallery.slice(-100);saveDatabase();
         reply({ok:true,fish,profile:profilePayload(profile)});
     });
 
@@ -830,34 +830,68 @@ io.on("connection",socket=>{
         cb({ok:true});
     });
 
-    // REGALOS DE GASTERSTITOS: valida sala, anfitrión, destinatario y perfil.
-    socket.on("room:giveCoins",({targetId,amount}={},cb)=>{
-        const reply=typeof cb==="function"?cb:()=>{};
-        const room=rooms.get(socket.data.room);
-        if(!room)return reply({ok:false,error:"No estás en una sala activa. Entra en una sala antes de regalar."});
-        if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el creador actual de la sala puede regalar Gastersitos."});
-        const target=room.players.find(p=>String(p.id)===String(targetId));
-        if(!target)return reply({ok:false,error:"No se encuentra al jugador. Actualiza la sala e inténtalo de nuevo."});
-        const coins=Number(amount);
-        if(!Number.isSafeInteger(coins)||coins<1||coins>10000)return reply({ok:false,error:"La cantidad debe estar entre 1 y 10.000."});
-        const targetProfile=getProfile(target.profileId);
-        if(!targetProfile)return reply({ok:false,error:"No se ha encontrado el perfil del jugador."});
-        targetProfile.coins+=coins;
-        if(!saveDatabase())return reply({ok:false,error:"No se pudo guardar el regalo. Comprueba el almacenamiento del servidor."});
-        const targetSocket=io.sockets.sockets.get(target.id);
-        if(targetSocket&&targetSocket.connected){
-            targetSocket.emit("coins:gifted",{amount:coins,profile:profilePayload(targetProfile),from:room.players.find(p=>p.id===socket.id)?.name||"Anfitrión"});
+    // SOLO EL ANFITRIÓN PUEDE REGALAR GASTERSTITOS.
+    socket.on("room:giveCoins",({targetId,amount},cb)=>{
+        const reply = typeof cb === "function" ? cb : () => {};
+        const room = rooms.get(socket.data.room);
+
+        if (!room)
+            return reply({ok:false,error:"No estás en una sala."});
+
+        if (room.hostId !== socket.id) {
+            return reply({
+                ok:false,
+                error:"Solo el creador de la sala puede regalar Gastersitos."
+            });
         }
-        reply({ok:true,amount:coins,targetName:target.id===socket.id?"ti mismo":target.name,profile:target.id===socket.id?profilePayload(targetProfile):undefined});
+
+        const target = room.players.find(p => p.id === targetId);
+
+        if (!target)
+            return reply({ok:false,error:"Ese jugador ya no está en la sala."});
+
+        const coins = Number(amount);
+
+        if (!Number.isSafeInteger(coins) || coins < 1 || coins > 10000) {
+            return reply({
+                ok:false,
+                error:"La cantidad debe estar entre 1 y 10.000."
+            });
+        }
+
+        const profile = getProfile(target.profileId);
+
+        if (!profile)
+            return reply({
+                ok:false,
+                error:"No se ha encontrado el perfil del jugador."
+            });
+
+        profile.coins += coins;
+        saveDatabase();
+
+        const targetSocket = io.sockets.sockets.get(target.id);
+
+        if (targetSocket) {
+            targetSocket.emit("coins:gifted", {
+                amount:coins,
+                profile:profilePayload(profile),
+                from:room.players.find(p => p.id === socket.id)?.name || "Anfitrión"
+            });
+        }
+
+        reply({
+            ok:true,
+            amount:coins,
+            targetName:target.id===socket.id?"ti mismo":target.name,
+            profile:target.id===socket.id?profilePayload(profile):undefined
+        });
     });
 
-    socket.on("room:create",(payload={},cb)=>{
-        const reply=typeof cb==="function"?cb:()=>{};
-        try{
-        const {name,mode}=payload||{};
+    socket.on("room:create",({name,mode},cb)=>{
         const ownProfile=getProfile(socket.data.profileId); if(ownProfile){ownProfile.publicName=String(name||"Jugador").slice(0,20);saveDatabase();}
         if(!socket.data.profileId)
-            return reply({ok:false,error:"Carga primero tu perfil."});
+            return cb({ok:false,error:"Carga primero tu perfil."});
 
         let code=makeCode();
 
@@ -902,13 +936,10 @@ io.on("connection",socket=>{
         socket.join(code);
         socket.data.room=code;
 
-        reply({ok:true,code});
+        cb({ok:true,code});
         sendStates(room);
-        }catch(error){
-            console.error("Error creando sala:",error);
-            reply({ok:false,error:"Ha ocurrido un error al crear la sala. Revisa la consola del servidor."});
-        }
     });
+
     socket.on("room:leave",(data,cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};
         const room=rooms.get(socket.data.room);
