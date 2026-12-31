@@ -651,11 +651,23 @@ io.on("connection",socket=>{
         socket.data.lastFishCatch=now;
         const fishTable=[
             {id:"minnow",name:"Pececillo",emoji:"🐟",rarity:"Común"},{id:"carp",name:"Carpa",emoji:"🐠",rarity:"Común"},
+            {id:"sardine",name:"Sardina",emoji:"🐟",rarity:"Común"},{id:"anchovy",name:"Boquerón",emoji:"🐟",rarity:"Común"},
+            {id:"mackerel",name:"Caballa",emoji:"🐟",rarity:"Común"},{id:"bass",name:"Lubina",emoji:"🐠",rarity:"Común"},
             {id:"puffer",name:"Pez globo",emoji:"🐡",rarity:"Poco común"},{id:"crab",name:"Cangrejo",emoji:"🦀",rarity:"Poco común"},
+            {id:"lobster",name:"Langosta",emoji:"🦞",rarity:"Poco común"},{id:"shrimp",name:"Gamba",emoji:"🦐",rarity:"Poco común"},
+            {id:"jellyfish",name:"Medusa",emoji:"🪼",rarity:"Poco común"},{id:"seahorse",name:"Caballito de mar",emoji:"🐴",rarity:"Poco común"},
             {id:"squid",name:"Calamar",emoji:"🦑",rarity:"Raro"},{id:"tropical",name:"Pez tropical",emoji:"🐠",rarity:"Raro"},
-            {id:"golden",name:"Pez dorado",emoji:"🐟",rarity:"Épico"},{id:"shark",name:"Mini tiburón",emoji:"🦈",rarity:"Legendario"}
+            {id:"octopus",name:"Pulpo",emoji:"🐙",rarity:"Raro"},{id:"turtle",name:"Tortuga marina",emoji:"🐢",rarity:"Raro"},
+            {id:"ray",name:"Raya",emoji:"🐟",rarity:"Raro"},{id:"clownfish",name:"Pez payaso",emoji:"🐠",rarity:"Raro"},
+            {id:"golden",name:"Pez dorado",emoji:"🐟",rarity:"Épico"},{id:"swordfish",name:"Pez espada",emoji:"🐟",rarity:"Épico"},
+            {id:"angler",name:"Rape abisal",emoji:"🐡",rarity:"Épico"},{id:"dolphin",name:"Delfín",emoji:"🐬",rarity:"Épico"},
+            {id:"shark",name:"Mini tiburón",emoji:"🦈",rarity:"Legendario"},{id:"whale",name:"Ballena",emoji:"🐳",rarity:"Legendario"},
+            {id:"kraken",name:"Kraken",emoji:"🐙",rarity:"Mítico"},{id:"dragonfish",name:"Pez dragón",emoji:"🐉",rarity:"Mítico"}
         ];
-        const roll=Math.random();const fish=roll<.48?fishTable[Math.floor(Math.random()*2)]:roll<.76?fishTable[2+Math.floor(Math.random()*2)]:roll<.94?fishTable[4+Math.floor(Math.random()*2)]:roll<.99?fishTable[6]:fishTable[7];
+        const roll=Math.random();
+        const rarity=roll<.42?"Común":roll<.68?"Poco común":roll<.88?"Raro":roll<.97?"Épico":roll<.995?"Legendario":"Mítico";
+        const pool=fishTable.filter(f=>f.rarity===rarity);
+        const fish=pool[Math.floor(Math.random()*pool.length)];
         const caught={...fish,caughtAt:now};profile.fishGallery.push(caught);profile.fishGallery=profile.fishGallery.slice(-100);saveDatabase();
         reply({ok:true,fish,profile:profilePayload(profile)});
     });
@@ -833,10 +845,12 @@ io.on("connection",socket=>{
     // SOLO EL ANFITRIÓN PUEDE REGALAR GASTERSTITOS.
     socket.on("room:giveCoins",({targetId,amount},cb)=>{
         const reply = typeof cb === "function" ? cb : () => {};
-        const room = rooms.get(socket.data.room);
+        const room = rooms.get(socket.data.room) || [...rooms.values()].find(r => r.players.some(p => p.id === socket.id));
 
         if (!room)
-            return reply({ok:false,error:"No estás en una sala."});
+            return reply({ok:false,error:"No estás en una sala activa. Vuelve a entrar en la sala."});
+
+        socket.data.room = room.code;
 
         if (room.hostId !== socket.id) {
             return reply({
