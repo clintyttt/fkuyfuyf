@@ -201,7 +201,7 @@ function getProfile(id) {
             achievements:[],
             seeds:{carrot:0,tomato:0,pumpkin:0,crystal:0},
             garden:Array.from({length:GARDEN_PLOTS},()=>null),
-            fishGallery:[], pokemonDex:[], waterCups:0, clintyCoins:0, pets:[], publicName:"Jugador"
+            fishGallery:[], pokemonDex:[], pokemonBalls:{poke:5,super:0,ultra:0,master:0}, waterCups:0, clintyCoins:0, pets:[], publicName:"Jugador"
         };
     }
 
@@ -226,6 +226,8 @@ function getProfile(id) {
     p.garden = p.garden.slice(0,GARDEN_PLOTS);
     p.fishGallery = Array.isArray(p.fishGallery) ? p.fishGallery.slice(-100) : [];
     p.pokemonDex = Array.isArray(p.pokemonDex) ? p.pokemonDex.slice(0,151) : [];
+    p.pokemonBalls = p.pokemonBalls && typeof p.pokemonBalls === "object" ? p.pokemonBalls : {poke:5,super:0,ultra:0,master:0};
+    for (const ballType of ["poke","super","ultra","master"]) p.pokemonBalls[ballType] = Math.max(0, Math.min(999, Math.floor(Number(p.pokemonBalls[ballType])||0)));
     p.waterCups = Math.max(0, Math.floor(Number(p.waterCups)||0));
     p.clintyCoins = Math.max(0,Math.floor(Number(p.clintyCoins)||0));
     p.pets = Array.isArray(p.pets)?p.pets:[];
@@ -250,6 +252,7 @@ function profilePayload(p) {
         garden:p.garden,
         fishGallery:p.fishGallery,
         pokemonDex:p.pokemonDex,
+        pokemonBalls:p.pokemonBalls,
         waterCups:p.waterCups,
         clintyCoins:p.clintyCoins, pets:p.pets, purchasedArt:p.purchasedArt||[],
         catalog:SHOP_ITEMS,
@@ -544,11 +547,11 @@ const CLINTY_PARTY_TRIVIA=[
  {q:"¿Cuánto es 9 × 7?",options:["56","63","72","79"],answer:1},
  {q:"¿Qué instrumento tiene teclas blancas y negras?",options:["Piano","Violín","Flauta","Trompeta"],answer:0}
 ];
-function clintyPartyViewFor(room,viewerId){const g=room.clintyParty;if(!g)return null;const m=g.minigame;return{mode:g.mode,config:g.config,phase:g.phase,positions:g.positions||{},order:g.order||[],turnId:g.turnId,lastRoll:g.lastRoll||null,round:g.round||1,voteOptions:CLINTY_PARTY_GAMES,voteCount:Object.keys(g.votes||{}).length,myVote:g.votes?.[viewerId]||null,players:room.players.map(p=>({id:p.id,name:p.name,isMe:p.id===viewerId})),minigame:m?{type:m.type,name:m.name,prompt:m.prompt,options:m.options||[],pattern:m.type==="memoria"?m.pattern:null,deadline:m.deadline,myScore:m.scores?.[viewerId]||0,mySubmitted:!!m.submitted?.[viewerId],submittedCount:Object.keys(m.submitted||{}).length,scoreRows:room.players.map(p=>({id:p.id,name:p.name,score:m.scores?.[p.id]||0}))}:null,results:g.results||[],finalRanking:g.finalRanking||[]};}
+function clintyPartyViewFor(room,viewerId){const g=room.clintyParty;if(!g)return null;const m=g.minigame;return{mode:g.mode,config:g.config,phase:g.phase,positions:g.positions||{},order:g.order||[],turnId:g.turnId,lastRoll:g.lastRoll||null,round:g.round||1,pendingFork:g.pendingFork||null,lastBranch:g.lastBranch||null,voteOptions:CLINTY_PARTY_GAMES,voteCount:Object.keys(g.votes||{}).length,myVote:g.votes?.[viewerId]||null,players:room.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar||null,isMe:p.id===viewerId})),minigame:m?{type:m.type,name:m.name,prompt:m.prompt,options:m.options||[],pattern:m.type==="memoria"?m.pattern:null,deadline:m.deadline,myScore:m.scores?.[viewerId]||0,mySubmitted:!!m.submitted?.[viewerId],submittedCount:Object.keys(m.submitted||{}).length,scoreRows:room.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar||null,score:m.scores?.[p.id]||0}))}:null,results:(g.results||[]).map(r=>({...r,avatar:room.players.find(p=>p.id===r.playerId)?.avatar||null})),finalRanking:(g.finalRanking||[]).map(r=>({...r,avatar:room.players.find(p=>p.id===r.playerId)?.avatar||null}))};}
 function startClintyPartyMinigame(room,type){const g=room.clintyParty;if(!g)return;const selected=CLINTY_PARTY_GAMES.find(x=>x.id===type)||CLINTY_PARTY_GAMES[0];const now=Date.now();const m={type:selected.id,name:selected.name,prompt:"",deadline:now+12000,scores:Object.fromEntries(room.players.map(p=>[p.id,0])),submitted:{},lastTap:{}};if(selected.id==="reflejos"){m.prompt="¡Pulsa el botón tantas veces como puedas antes de que termine el tiempo! Cada pulsación suma un punto.";m.deadline=now+10000;}else if(selected.id==="trivia"){const q=CLINTY_PARTY_TRIVIA[Math.floor(Math.random()*CLINTY_PARTY_TRIVIA.length)];m.prompt=q.q;m.options=q.options;m.answer=q.answer;m.deadline=now+18000;}else{m.prompt="Memoriza la secuencia de números y escríbela sin espacios.";m.pattern=Array.from({length:5},()=>Math.floor(Math.random()*10)).join("");m.deadline=now+20000;}g.minigame=m;g.phase="challenge";g.votes={};room.lastMessage=`${selected.icon} ¡Empieza ${selected.name}!`;sendStates(room);}
 function finishClintyParty(room){const g=room.clintyParty;if(!g||g.phase==="finished")return;const board=g.mode==="board";const finalRanking=room.players.map(p=>({playerId:p.id,name:p.name,position:g.positions?.[p.id]||0,score:g.totalScores?.[p.id]||0})).sort((a,b)=>board?(b.position-a.position):(b.score-a.score));g.phase="finished";g.deadline=null;g.finalRanking=finalRanking;room.started=false;room.finished=true;room.winner=finalRanking[0]?.playerId||null;room.rankings=finalRanking.map(x=>({playerId:x.playerId,name:x.name,score:board?x.position:x.score}));room.lastMessage=board?`🏆 ¡${finalRanking[0]?.name||"Alguien"} ha llegado al final de Clinty Party!`:`🏆 ¡Han terminado los ${g.config.minigamesCount} minijuegos de Clinty Party!`;sendStates(room);}
-function resolveClintyPartyMinigame(room){const g=room.clintyParty,m=g?.minigame;if(!g||!m||g.phase!=="challenge")return;for(const p of room.players)if(!m.submitted[p.id]&&m.type!=="reflejos"){m.submitted[p.id]=true;m.scores[p.id]=m.scores[p.id]||0;}const results=room.players.map(p=>({playerId:p.id,name:p.name,score:Number(m.scores[p.id])||0})).sort((a,b)=>b.score-a.score||Math.random()-.5);g.results=results.map((r,index)=>{let move=0;if(g.mode==="board"){if(index===results.length-1&&results.length>1)move=-2;else move=Math.max(1,results.length-index-1);}if(g.mode==="minigames")g.totalScores[r.playerId]=(g.totalScores[r.playerId]||0)+r.score;else g.positions[r.playerId]=Math.max(0,Math.min(30,(g.positions[r.playerId]||0)+move));return{...r,move,position:g.positions?.[r.playerId]||0};});g.phase="results";g.deadline=Date.now()+5500;room.lastMessage=g.mode==="board"?"¡Minijuego terminado! Los resultados mueven las fichas del tablero.":"¡Minijuego terminado! Preparando la siguiente votación.";sendStates(room);}
-function advanceClintyPartyAfterResults(room){const g=room.clintyParty;if(!g||g.phase!=="results")return;if(g.mode==="board"){const reached=room.players.find(p=>(g.positions[p.id]||0)>=30);if(reached){finishClintyParty(room);return;}const at=g.order.indexOf(g.lastTurnId);g.turnIndex=(at<0?0:(at+1)%g.order.length);g.turnId=g.order[g.turnIndex];g.phase="turn";g.minigame=null;g.results=[];g.deadline=null;room.lastMessage=`Turno de ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}. ¡A tirar los dados!`;sendStates(room);return;}if(g.round>=g.config.minigamesCount){finishClintyParty(room);return;}g.round++;g.phase="vote";g.minigame=null;g.results=[];g.votes={};g.deadline=null;room.lastMessage=`Ronda ${g.round}/${g.config.minigamesCount}: votad qué minijuego toca ahora.`;sendStates(room);}
+function resolveClintyPartyMinigame(room){const g=room.clintyParty,m=g?.minigame;if(!g||!m||g.phase!=="challenge")return;for(const p of room.players)if(!m.submitted[p.id]&&m.type!=="reflejos"){m.submitted[p.id]=true;m.scores[p.id]=m.scores[p.id]||0;}const results=room.players.map(p=>({playerId:p.id,name:p.name,score:Number(m.scores[p.id])||0})).sort((a,b)=>b.score-a.score||Math.random()-.5);g.results=results.map((r,index)=>{let move=0;if(g.mode==="board"){if(index===results.length-1&&results.length>1)move=-2;else move=Math.max(1,results.length-index-1);}if(g.mode==="minigames")g.totalScores[r.playerId]=(g.totalScores[r.playerId]||0)+r.score;else g.positions[r.playerId]=Math.max(0,Math.min(63,(g.positions[r.playerId]||0)+move));return{...r,move,position:g.positions?.[r.playerId]||0};});g.phase="results";g.deadline=Date.now()+5500;room.lastMessage=g.mode==="board"?"¡Minijuego terminado! Los resultados mueven las fichas del tablero.":"¡Minijuego terminado! Preparando la siguiente votación.";sendStates(room);}
+function advanceClintyPartyAfterResults(room){const g=room.clintyParty;if(!g||g.phase!=="results")return;if(g.mode==="board"){const reached=room.players.find(p=>(g.positions[p.id]||0)>=63);if(reached){finishClintyParty(room);return;}const at=g.order.indexOf(g.lastTurnId);g.turnIndex=(at<0?0:(at+1)%g.order.length);g.turnId=g.order[g.turnIndex];g.phase="turn";g.minigame=null;g.results=[];g.deadline=null;room.lastMessage=`Turno de ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}. ¡A tirar los dados!`;sendStates(room);return;}if(g.round>=g.config.minigamesCount){finishClintyParty(room);return;}g.round++;g.phase="vote";g.minigame=null;g.results=[];g.votes={};g.deadline=null;room.lastMessage=`Ronda ${g.round}/${g.config.minigamesCount}: votad qué minijuego toca ahora.`;sendStates(room);}
 
 function sendStates(room) {
     for(const viewer of room.players) {
@@ -590,7 +593,7 @@ function sendStates(room) {
                 torresConfig:room.torresConfig||{limit:5},
                 clintyParty:room.clintyParty?clintyPartyViewFor(room,viewer.id):null,
                 clintyPartyConfig:room.clintyPartyConfig||{diceCount:1,mode:"board",minigamesCount:5},
-                pokemonDexGalleries:room.players.map(player=>{const p=getProfile(player.profileId);return{owner:player.name,pokemonDex:Array.isArray(p?.pokemonDex)?p.pokemonDex:[]};}),
+                pokemonDexGalleries:room.players.map(player=>{const p=getProfile(player.profileId);return{owner:player.name,avatar:p?.avatar||null,pokemonDex:Array.isArray(p?.pokemonDex)?p.pokemonDex:[]};}),
                 impostor:room.impostor?impostorPublicState(room.impostor,viewer.id):null,
                 slither:room.slither?{snakes:Object.values(room.slither.snakes),food:room.slither.food}:null,
                 potato:room.potato?potatoView(room,viewer.id):null,
@@ -789,9 +792,78 @@ io.on("connection",socket=>{
     const POKEMON_CATALOG=[
         {id:"bulbasaur",name:"Bulbasaur",emoji:"🌱",rarity:"Común"},{id:"charmander",name:"Charmander",emoji:"🔥",rarity:"Común"},{id:"squirtle",name:"Squirtle",emoji:"💧",rarity:"Común"},{id:"caterpie",name:"Caterpie",emoji:"🐛",rarity:"Común"},{id:"pidgey",name:"Pidgey",emoji:"🐦",rarity:"Común"},{id:"rattata",name:"Rattata",emoji:"🐭",rarity:"Común"},{id:"pikachu",name:"Pikachu",emoji:"⚡",rarity:"Poco común"},{id:"jigglypuff",name:"Jigglypuff",emoji:"🎵",rarity:"Poco común"},{id:"psyduck",name:"Psyduck",emoji:"🦆",rarity:"Poco común"},{id:"growlithe",name:"Growlithe",emoji:"🐕",rarity:"Poco común"},{id:"abra",name:"Abra",emoji:"🔮",rarity:"Poco común"},{id:"machop",name:"Machop",emoji:"💪",rarity:"Poco común"},{id:"gastly",name:"Gastly",emoji:"👻",rarity:"Raro"},{id:"onix",name:"Onix",emoji:"🪨",rarity:"Raro"},{id:"eevee",name:"Eevee",emoji:"🦊",rarity:"Raro"},{id:"snorlax",name:"Snorlax",emoji:"😴",rarity:"Raro"},{id:"lapras",name:"Lapras",emoji:"🌊",rarity:"Épico"},{id:"dragonite",name:"Dragonite",emoji:"🐉",rarity:"Épico"},{id:"ditto",name:"Ditto",emoji:"🟣",rarity:"Épico"},{id:"mewtwo",name:"Mewtwo",emoji:"🧬",rarity:"Legendario"},{id:"mew",name:"Mew",emoji:"✨",rarity:"Mítico"}
     ];
-    socket.on("pokemon:catch",({},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);if(!profile)return reply({ok:false,error:"Perfil no disponible."});const now=Date.now();if(now-(socket.data.lastPokemonCatch||0)<1200)return reply({ok:false,error:"Espera un momento antes de buscar otro Pokémon."});socket.data.lastPokemonCatch=now;const roll=Math.random();const rarity=roll<.48?"Común":roll<.75?"Poco común":roll<.91?"Raro":roll<.98?"Épico":roll<.997?"Legendario":"Mítico";const pool=POKEMON_CATALOG.filter(p=>p.rarity===rarity);const pokemon=pool[Math.floor(Math.random()*pool.length)];let entry=profile.pokemonDex.find(p=>p.id===pokemon.id);const duplicate=!!entry;if(entry){entry.count=(Number(entry.count)||1)+1;entry.caughtAt=now;}else{entry={...pokemon,count:1,caughtAt:now};profile.pokemonDex.push(entry);}profile.pokemonDex=profile.pokemonDex.slice(0,151);saveDatabase();reply({ok:true,pokemon,duplicate,profile:profilePayload(profile)});const room=rooms.get(socket.data.room);if(room)sendStates(room);});
-    socket.on("pokemon:dex:get",({},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const own=getProfile(socket.data.profileId);if(!own)return reply({ok:false,error:"Perfil no disponible."});const room=rooms.get(socket.data.room);const members=room?room.players:[{name:own.publicName,profileId:socket.data.profileId,id:socket.id}];const galleries=members.map(player=>{const p=getProfile(player.profileId);return{owner:player.id===socket.id?`${player.name||"Tú"} (TÚ)`:player.name||p?.publicName||"Jugador",pokemonDex:Array.isArray(p?.pokemonDex)?p.pokemonDex:[]};});reply({ok:true,galleries});});
+    const POKEMON_BALLS={
+        poke:{name:"Poké Ball",price:35,power:0.62},
+        super:{name:"Super Ball",price:140,power:0.78},
+        ultra:{name:"Ultra Ball",price:420,power:0.92},
+        master:{name:"Master Ball",price:1800,power:0.995}
+    };
+    socket.on("pokemon:balls:buy",({ballType,quantity=1}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const p=getProfile(socket.data.profileId);const ball=POKEMON_BALLS[ballType];
+        const count=Math.floor(Number(quantity));
+        if(!p||!ball||!Number.isSafeInteger(count)||count<1||count>99)return reply({ok:false,error:"Compra no válida."});
+        const cost=ball.price*count;if(p.clintyCoins<cost)return reply({ok:false,error:`Necesitas ${cost.toLocaleString("es-ES")} ClintyCoins.`});
+        p.clintyCoins-=cost;p.pokemonBalls[ballType]=Math.min(999,(p.pokemonBalls[ballType]||0)+count);saveDatabase();
+        reply({ok:true,profile:profilePayload(p),ballType,quantity:count,cost});
+    });
+    socket.on("pokemon:catch",({ballType="poke"}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);
+        if(!profile)return reply({ok:false,error:"Perfil no disponible."});
+        const ball=POKEMON_BALLS[ballType];if(!ball)return reply({ok:false,error:"Selecciona una Poké Ball válida."});
+        if((profile.pokemonBalls[ballType]||0)<1)return reply({ok:false,error:`No te quedan ${ball.name}s.`});
+        const now=Date.now();if(now-(socket.data.lastPokemonCatch||0)<1200)return reply({ok:false,error:"Espera un momento antes de buscar otro Pokémon."});socket.data.lastPokemonCatch=now;
+        profile.pokemonBalls[ballType]--;
+        const roll=Math.random();const rarity=roll<.48?"Común":roll<.75?"Poco común":roll<.91?"Raro":roll<.98?"Épico":roll<.997?"Legendario":"Mítico";
+        const pool=POKEMON_CATALOG.filter(p=>p.rarity===rarity);const pokemon=pool[Math.floor(Math.random()*pool.length)];
+        const penalty={"Común":0,"Poco común":.07,"Raro":.16,"Épico":.27,"Legendario":.39,"Mítico":.48}[rarity]||0;
+        const catchChance=Math.max(.08,Math.min(.995,ball.power-penalty));
+        if(Math.random()>catchChance){saveDatabase();reply({ok:true,escaped:true,pokemon,ballType,catchChance,profile:profilePayload(profile)});return;}
+        let entry=profile.pokemonDex.find(p=>p.id===pokemon.id);const duplicate=!!entry;
+        if(entry){entry.count=(Number(entry.count)||1)+1;entry.caughtAt=now;}else{entry={...pokemon,count:1,caughtAt:now};profile.pokemonDex.push(entry);}
+        profile.pokemonDex=profile.pokemonDex.slice(0,151);saveDatabase();reply({ok:true,pokemon,duplicate,ballType,catchChance,profile:profilePayload(profile)});
+        const room=rooms.get(socket.data.room);if(room)sendStates(room);
+    });
+    socket.on("pokemon:dex:get",({},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const own=getProfile(socket.data.profileId);if(!own)return reply({ok:false,error:"Perfil no disponible."});const room=rooms.get(socket.data.room);const members=room?room.players:[{name:own.publicName,profileId:socket.data.profileId,id:socket.id}];const galleries=members.map(player=>{const p=getProfile(player.profileId);return{owner:player.id===socket.id?`${player.name||"Tú"} (TÚ)`:player.name||p?.publicName||"Jugador",avatar:p?.avatar||null,pokemonDex:Array.isArray(p?.pokemonDex)?p.pokemonDex:[]};});reply({ok:true,galleries});});
 
+    socket.on("pokemon:trade:offer",({targetId,pokemonId}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const room=rooms.get(socket.data.room);const sender=getProfile(socket.data.profileId);
+        if(!room||!sender)return reply({ok:false,error:"Entra en una sala para intercambiar Pokémon."});
+        const target=room.players.find(p=>p.id===targetId);if(!target||targetId===socket.id)return reply({ok:false,error:"Selecciona a otro jugador de tu sala."});
+        const pokemon=sender.pokemonDex.find(p=>p.id===pokemonId&&Number(p.count)>0);if(!pokemon)return reply({ok:false,error:"No tienes ese Pokémon para intercambiar."});
+        room.pokemonTradeOffers=room.pokemonTradeOffers||{};
+        if(Object.values(room.pokemonTradeOffers).some(o=>o.fromId===socket.id||o.toId===targetId))return reply({ok:false,error:"Ya hay un intercambio pendiente con uno de esos jugadores."});
+        const offerId=require("crypto").randomUUID();const offer={id:offerId,fromId:socket.id,toId:targetId,pokemonId:pokemon.id,pokemon:{id:pokemon.id,name:pokemon.name,emoji:pokemon.emoji,rarity:pokemon.rarity},createdAt:Date.now()};room.pokemonTradeOffers[offerId]=offer;
+        const recipient=io.sockets.sockets.get(targetId);if(recipient)recipient.emit("pokemon:trade:incoming",{offerId,fromName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",pokemon:offer.pokemon});
+        reply({ok:true,message:`Propuesta enviada a ${target.name}.`});
+    });
+    socket.on("pokemon:trade:respond",({offerId,accept}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const room=rooms.get(socket.data.room);const offers=room?.pokemonTradeOffers||{};const offer=offers[offerId];
+        if(!room||!offer||offer.toId!==socket.id)return reply({ok:false,error:"Ese intercambio ya no está disponible."});
+        const senderPlayer=room.players.find(p=>p.id===offer.fromId);const receiverPlayer=room.players.find(p=>p.id===offer.toId);
+        if(!senderPlayer||!receiverPlayer){delete offers[offerId];return reply({ok:false,error:"Un jugador ya no está en la sala."});}
+        const sender=getProfile(senderPlayer.profileId),receiver=getProfile(receiverPlayer.profileId);
+        if(!sender||!receiver){delete offers[offerId];return reply({ok:false,error:"No se han encontrado los perfiles."});}
+        let transferred=false;
+        if(accept){
+            const entry=sender.pokemonDex.find(p=>p.id===offer.pokemonId&&Number(p.count)>0);
+            if(!entry){delete offers[offerId];return reply({ok:false,error:"El Pokémon ya no está disponible."});}
+            entry.count=Number(entry.count)-1;if(entry.count<=0)sender.pokemonDex=sender.pokemonDex.filter(p=>p.id!==offer.pokemonId);
+            const received=receiver.pokemonDex.find(p=>p.id===offer.pokemonId);
+            if(received)received.count=(Number(received.count)||1)+1;else receiver.pokemonDex.push({...offer.pokemon,count:1,caughtAt:Date.now()});
+            transferred=true;
+        }
+        delete offers[offerId];saveDatabase();
+        const senderSocket=io.sockets.sockets.get(senderPlayer.id);if(senderSocket)senderSocket.emit("pokemon:trade:result",{accepted:!!accept,pokemon:offer.pokemon,profile:profilePayload(sender),message:accept?`${receiverPlayer.name} ha aceptado el intercambio.`:`${receiverPlayer.name} ha rechazado el intercambio.`});
+        reply({ok:true,accepted:!!accept,transferred,profile:profilePayload(receiver),message:accept?`¡Has recibido ${offer.pokemon.name}!`:"Has rechazado el intercambio."});
+        sendStates(room);
+    });
+
+    socket.on("currency:exchange:reverse",({amount}= {},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};const p=getProfile(socket.data.profileId);
+        const n=Math.floor(Number(amount));if(!p||!Number.isSafeInteger(n)||n<10||n>1000000||n%10!==0)return reply({ok:false,error:"Introduce una cantidad de Gastersitos múltiplo de 10."});
+        if(p.coins<n)return reply({ok:false,error:"No tienes suficientes Gastersitos."});
+        p.coins-=n;p.clintyCoins+=n/10;saveDatabase();reply({ok:true,profile:profilePayload(p),received:n/10});
+    });
     socket.on("currency:exchange",({amount}= {},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};const p=getProfile(socket.data.profileId);
         const n=Math.floor(Number(amount));if(!p||!Number.isSafeInteger(n)||n<1||n>100000)return reply({ok:false,error:"Cantidad no válida."});
@@ -1295,8 +1367,34 @@ io.on("connection",socket=>{
 
 
     socket.on("clinty:config",({diceCount,mode,minigamesCount}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="clinty_party"||room.hostId!==socket.id||room.started)return reply({ok:false,error:"Solo el anfitrión puede configurar Clinty Party antes de empezar."});room.clintyPartyConfig={diceCount:Math.max(1,Math.min(3,Math.floor(Number(diceCount)||1))),mode:mode==="minigames"?"minigames":"board",minigamesCount:Math.max(1,Math.min(15,Math.floor(Number(minigamesCount)||5)))};sendStates(room);reply({ok:true});});
-    socket.on("clinty:roll",({},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="board"||g.phase!=="turn"||g.turnId!==socket.id)return reply({ok:false,error:"No es tu turno para tirar los dados."});const dice=Array.from({length:g.config.diceCount},()=>1+Math.floor(Math.random()*6));const total=dice.reduce((a,b)=>a+b,0);g.lastRoll={playerId:socket.id,dice,total};g.positions[socket.id]=Math.min(30,(g.positions[socket.id]||0)+total);const position=g.positions[socket.id];if(position>=30){room.lastMessage=`🏆 ¡${room.players.find(p=>p.id===socket.id)?.name||"Un jugador"} ha llegado a la meta!`;finishClintyParty(room);reply({ok:true,dice,total});return;}const tiles={4:"boost",7:"trap",10:"attack",13:"minigame",17:"boost",20:"trap",23:"attack",26:"minigame",29:"boost"};const tile=tiles[position];if(tile==="boost"){g.positions[socket.id]=Math.min(30,position+2);room.lastMessage=`⭐ ¡Casilla impulso! ${room.players.find(p=>p.id===socket.id)?.name} avanza 2 casillas.`;}else if(tile==="trap"){g.positions[socket.id]=Math.max(0,position-3);room.lastMessage=`🕳️ ¡Trampa! ${room.players.find(p=>p.id===socket.id)?.name} retrocede 3 casillas.`;}else if(tile==="attack"){const targets=room.players.filter(p=>p.id!==socket.id).sort((a,b)=>(g.positions[b.id]||0)-(g.positions[a.id]||0));const target=targets[0];if(target){g.positions[target.id]=Math.max(0,(g.positions[target.id]||0)-2);room.lastMessage=`💥 ¡Ataque! ${target.name} retrocede 2 casillas.`;}else room.lastMessage="💥 ¡Casilla de ataque, pero no hay objetivo!";}else if(tile==="minigame"){g.lastTurnId=socket.id;const type=CLINTY_PARTY_GAMES[Math.floor(Math.random()*CLINTY_PARTY_GAMES.length)].id;startClintyPartyMinigame(room,type);reply({ok:true,dice,total,minigame:true});return;}if(g.positions[socket.id]>=30){finishClintyParty(room);reply({ok:true,dice,total});return;}const at=g.order.indexOf(socket.id);g.turnIndex=(at+1)%g.order.length;g.turnId=g.order[g.turnIndex];room.lastMessage+=(tile?" ":"")+` Siguiente turno: ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}.`;sendStates(room);reply({ok:true,dice,total});});
-    socket.on("clinty:vote",({game}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="minigames"||g.phase!=="vote")return reply({ok:false,error:"Ahora no se está votando un minijuego."});if(!CLINTY_PARTY_GAMES.some(x=>x.id===game))return reply({ok:false,error:"Ese minijuego no existe."});if(g.votes[socket.id])return reply({ok:false,error:"Ya has votado esta ronda."});g.votes[socket.id]=game;if(Object.keys(g.votes).length>=room.players.length){const tally=Object.fromEntries(CLINTY_PARTY_GAMES.map(x=>[x.id,0]));Object.values(g.votes).forEach(id=>tally[id]++);const high=Math.max(...Object.values(tally));const choices=shuffle(Object.keys(tally).filter(id=>tally[id]===high));startClintyPartyMinigame(room,choices[0]);}else sendStates(room);reply({ok:true});});
+         socket.on("clinty:roll",({},cb)=>{
+        const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;
+        if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="board"||g.phase!=="turn"||g.turnId!==socket.id)return reply({ok:false,error:"No es tu turno para tirar los dados."});
+        const dice=Array.from({length:g.config.diceCount},()=>1+Math.floor(Math.random()*6));const total=dice.reduce((a,b)=>a+b,0);
+        g.lastRoll={playerId:socket.id,dice,total};g.positions[socket.id]=Math.min(63,(g.positions[socket.id]||0)+total);const position=g.positions[socket.id];
+        if(position>=63){room.lastMessage=`🏆 ¡${room.players.find(p=>p.id===socket.id)?.name||"Un jugador"} ha llegado a la meta!`;finishClintyParty(room);reply({ok:true,dice,total});return;}
+        const forkTiles=[13,26,39,52];
+        if(forkTiles.includes(position)){g.phase="fork";g.pendingFork={playerId:socket.id,position};room.lastMessage="🔀 ¡Bifurcación! Tira el dado de ruta para saber si vas por la izquierda o por la derecha.";sendStates(room);reply({ok:true,dice,total,fork:true});return;}
+        const tiles={4:"boost",8:"trap",11:"minigame",17:"attack",21:"boost",24:"swap",30:"minigame",34:"trap",36:"steal",43:"minigame",47:"boost",55:"attack",58:"trap",61:"minigame"};
+        const tile=tiles[position];const playerName=room.players.find(p=>p.id===socket.id)?.name||"Tu ficha";
+        if(tile==="boost"){g.positions[socket.id]=Math.min(63,position+4);room.lastMessage=`⭐ ¡Impulso! ${playerName} avanza 4 casillas.`;}
+        else if(tile==="trap"){g.positions[socket.id]=Math.max(0,position-4);room.lastMessage=`🕳️ ¡Trampa! ${playerName} retrocede 4 casillas.`;}
+        else if(tile==="attack") {const target=room.players.filter(p=>p.id!==socket.id).sort((a,b)=>(g.positions[b.id]||0)-(g.positions[a.id]||0))[0];if(target){g.positions[target.id]=Math.max(0,(g.positions[target.id]||0)-4);room.lastMessage=`💥 ¡Ataque! ${target.name} retrocede 4 casillas.`;}else room.lastMessage="💥 No hay otro jugador al que atacar.";}
+        else if(tile==="swap"){const target=room.players.filter(p=>p.id!==socket.id).sort((a,b)=>(g.positions[b.id]||0)-(g.positions[a.id]||0))[0];if(target){const old=g.positions[socket.id]||0;g.positions[socket.id]=g.positions[target.id]||0;g.positions[target.id]=old;room.lastMessage=`🌀 ¡Intercambio de posiciones con ${target.name}!`;}else room.lastMessage="🌀 ¡Casilla de intercambio!";}
+        else if(tile==="steal"){const target=room.players.filter(p=>p.id!==socket.id).sort((a,b)=>(g.positions[b.id]||0)-(g.positions[a.id]||0))[0];if(target){const stolen=Math.min(3,g.positions[target.id]||0);g.positions[target.id]-=stolen;g.positions[socket.id]=Math.min(63,(g.positions[socket.id]||0)+stolen);room.lastMessage=`🦝 ¡${playerName} roba ${stolen} casillas a ${target.name}!`;}else room.lastMessage="🦝 ¡No hay nadie a quien robar!";}
+        else if(tile==="minigame"){g.lastTurnId=socket.id;const type=CLINTY_PARTY_GAMES[Math.floor(Math.random()*CLINTY_PARTY_GAMES.length)].id;startClintyPartyMinigame(room,type);reply({ok:true,dice,total,minigame:true});return;}
+        if(g.positions[socket.id]>=63){finishClintyParty(room);reply({ok:true,dice,total});return;}
+        const at=g.order.indexOf(socket.id);g.turnIndex=(at+1)%g.order.length;g.turnId=g.order[g.turnIndex];room.lastMessage+=(tile?" ":"")+`Siguiente turno: ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}.`;sendStates(room);reply({ok:true,dice,total});
+     });
+     socket.on("clinty:fork",({},cb)=>{
+        const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;
+        if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="board"||g.phase!=="fork"||g.pendingFork?.playerId!==socket.id)return reply({ok:false,error:"No tienes una bifurcación pendiente."});
+        const direction=Math.random()<.5?"left":"right";const at=g.pendingFork.position;g.lastBranch={playerId:socket.id,position:at,direction};g.pendingFork=null;
+        if(direction==="left"){g.positions[socket.id]=Math.min(63,(g.positions[socket.id]||0)+3);room.lastMessage="⬅️ ¡El dado ha señalado la izquierda! Has encontrado un atajo y avanzas 3 casillas.";}
+        else{g.positions[socket.id]=Math.min(63,(g.positions[socket.id]||0)+1);room.lastMessage="➡️ ¡El dado ha señalado la derecha! Has entrado en la ruta de desafío.";g.lastTurnId=socket.id;const type=CLINTY_PARTY_GAMES[Math.floor(Math.random()*CLINTY_PARTY_GAMES.length)].id;startClintyPartyMinigame(room,type);reply({ok:true,direction,position:g.positions[socket.id],minigame:true});return;}
+        if(g.positions[socket.id]>=63){finishClintyParty(room);reply({ok:true,direction,position:g.positions[socket.id]});return;}
+        const atOrder=g.order.indexOf(socket.id);g.turnIndex=(atOrder+1)%g.order.length;g.turnId=g.order[g.turnIndex];g.phase="turn";room.lastMessage+=` Siguiente turno: ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}.`;sendStates(room);reply({ok:true,direction,position:g.positions[socket.id]});
+     });socket.on("clinty:vote",({game}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="minigames"||g.phase!=="vote")return reply({ok:false,error:"Ahora no se está votando un minijuego."});if(!CLINTY_PARTY_GAMES.some(x=>x.id===game))return reply({ok:false,error:"Ese minijuego no existe."});if(g.votes[socket.id])return reply({ok:false,error:"Ya has votado esta ronda."});g.votes[socket.id]=game;if(Object.keys(g.votes).length>=room.players.length){const tally=Object.fromEntries(CLINTY_PARTY_GAMES.map(x=>[x.id,0]));Object.values(g.votes).forEach(id=>tally[id]++);const high=Math.max(...Object.values(tally));const choices=shuffle(Object.keys(tally).filter(id=>tally[id]===high));startClintyPartyMinigame(room,choices[0]);}else sendStates(room);reply({ok:true});});
     socket.on("clinty:tap",({},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty,m=g?.minigame;if(!room?.started||room.mode!=="clinty_party"||!g||g.phase!=="challenge"||m?.type!=="reflejos"||Date.now()>m.deadline)return reply({ok:false,error:"El reto de reflejos ha terminado."});const now=Date.now();if(now-(m.lastTap[socket.id]||0)<75)return reply({ok:false,error:"Espera un instante entre pulsaciones."});m.lastTap[socket.id]=now;m.scores[socket.id]=(m.scores[socket.id]||0)+1;reply({ok:true,score:m.scores[socket.id]});if(m.scores[socket.id]%4===0)sendStates(room);});
     socket.on("clinty:submit",({answer}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty,m=g?.minigame;if(!room?.started||room.mode!=="clinty_party"||!g||g.phase!=="challenge"||!m||!['trivia','memoria'].includes(m.type))return reply({ok:false,error:"No hay una respuesta que enviar ahora."});if(m.submitted[socket.id])return reply({ok:false,error:"Ya has enviado tu respuesta."});let score=0;if(m.type==="trivia"){const choice=Number(answer);if(!Number.isInteger(choice)||choice<0||choice>=m.options.length)return reply({ok:false,error:"Elige una respuesta válida."});score=choice===m.answer?10:0;}else{const value=String(answer||"").replace(/\s+/g,"").slice(0,8);if(!value)return reply({ok:false,error:"Escribe la secuencia."});score=value===m.pattern?10:0;}m.scores[socket.id]=score;m.submitted[socket.id]=true;reply({ok:true,score});if(Object.keys(m.submitted).length>=room.players.length)resolveClintyPartyMinigame(room);else sendStates(room);});
 
