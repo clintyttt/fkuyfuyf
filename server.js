@@ -201,7 +201,7 @@ function getProfile(id) {
             achievements:[],
             seeds:{carrot:0,tomato:0,pumpkin:0,crystal:0},
             garden:Array.from({length:GARDEN_PLOTS},()=>null),
-            fishGallery:[], waterCups:0, clintyCoins:0, pets:[], publicName:"Jugador"
+            fishGallery:[], pokemonDex:[], waterCups:0, clintyCoins:0, pets:[], publicName:"Jugador"
         };
     }
 
@@ -225,6 +225,7 @@ function getProfile(id) {
     while (p.garden.length < GARDEN_PLOTS) p.garden.push(null);
     p.garden = p.garden.slice(0,GARDEN_PLOTS);
     p.fishGallery = Array.isArray(p.fishGallery) ? p.fishGallery.slice(-100) : [];
+    p.pokemonDex = Array.isArray(p.pokemonDex) ? p.pokemonDex.slice(0,151) : [];
     p.waterCups = Math.max(0, Math.floor(Number(p.waterCups)||0));
     p.clintyCoins = Math.max(0,Math.floor(Number(p.clintyCoins)||0));
     p.pets = Array.isArray(p.pets)?p.pets:[];
@@ -248,6 +249,7 @@ function profilePayload(p) {
         seeds:p.seeds,
         garden:p.garden,
         fishGallery:p.fishGallery,
+        pokemonDex:p.pokemonDex,
         waterCups:p.waterCups,
         clintyCoins:p.clintyCoins, pets:p.pets, purchasedArt:p.purchasedArt||[],
         catalog:SHOP_ITEMS,
@@ -532,6 +534,22 @@ function youtuberViewFor(room){
     })};
 }
 
+
+const CLINTY_PARTY_GAMES=[{id:"reflejos",name:"Reto de reflejos",icon:"⚡"},{id:"trivia",name:"Trivial relámpago",icon:"🧠"},{id:"memoria",name:"Memoria exprés",icon:"🧩"}];
+const CLINTY_PARTY_TRIVIA=[
+ {q:"¿Qué planeta es conocido como el planeta rojo?",options:["Venus","Marte","Júpiter","Saturno"],answer:1},
+ {q:"¿Cuántos lados tiene un hexágono?",options:["5","6","7","8"],answer:1},
+ {q:"¿Cuál es el océano más grande?",options:["Atlántico","Índico","Pacífico","Ártico"],answer:2},
+ {q:"¿Qué animal es un mamífero?",options:["Tiburón","Delfín","Pulpo","Trucha"],answer:1},
+ {q:"¿Cuánto es 9 × 7?",options:["56","63","72","79"],answer:1},
+ {q:"¿Qué instrumento tiene teclas blancas y negras?",options:["Piano","Violín","Flauta","Trompeta"],answer:0}
+];
+function clintyPartyViewFor(room,viewerId){const g=room.clintyParty;if(!g)return null;const m=g.minigame;return{mode:g.mode,config:g.config,phase:g.phase,positions:g.positions||{},order:g.order||[],turnId:g.turnId,lastRoll:g.lastRoll||null,round:g.round||1,voteOptions:CLINTY_PARTY_GAMES,voteCount:Object.keys(g.votes||{}).length,myVote:g.votes?.[viewerId]||null,players:room.players.map(p=>({id:p.id,name:p.name,isMe:p.id===viewerId})),minigame:m?{type:m.type,name:m.name,prompt:m.prompt,options:m.options||[],pattern:m.type==="memoria"?m.pattern:null,deadline:m.deadline,myScore:m.scores?.[viewerId]||0,mySubmitted:!!m.submitted?.[viewerId],submittedCount:Object.keys(m.submitted||{}).length,scoreRows:room.players.map(p=>({id:p.id,name:p.name,score:m.scores?.[p.id]||0}))}:null,results:g.results||[],finalRanking:g.finalRanking||[]};}
+function startClintyPartyMinigame(room,type){const g=room.clintyParty;if(!g)return;const selected=CLINTY_PARTY_GAMES.find(x=>x.id===type)||CLINTY_PARTY_GAMES[0];const now=Date.now();const m={type:selected.id,name:selected.name,prompt:"",deadline:now+12000,scores:Object.fromEntries(room.players.map(p=>[p.id,0])),submitted:{},lastTap:{}};if(selected.id==="reflejos"){m.prompt="¡Pulsa el botón tantas veces como puedas antes de que termine el tiempo! Cada pulsación suma un punto.";m.deadline=now+10000;}else if(selected.id==="trivia"){const q=CLINTY_PARTY_TRIVIA[Math.floor(Math.random()*CLINTY_PARTY_TRIVIA.length)];m.prompt=q.q;m.options=q.options;m.answer=q.answer;m.deadline=now+18000;}else{m.prompt="Memoriza la secuencia de números y escríbela sin espacios.";m.pattern=Array.from({length:5},()=>Math.floor(Math.random()*10)).join("");m.deadline=now+20000;}g.minigame=m;g.phase="challenge";g.votes={};room.lastMessage=`${selected.icon} ¡Empieza ${selected.name}!`;sendStates(room);}
+function finishClintyParty(room){const g=room.clintyParty;if(!g||g.phase==="finished")return;const board=g.mode==="board";const finalRanking=room.players.map(p=>({playerId:p.id,name:p.name,position:g.positions?.[p.id]||0,score:g.totalScores?.[p.id]||0})).sort((a,b)=>board?(b.position-a.position):(b.score-a.score));g.phase="finished";g.deadline=null;g.finalRanking=finalRanking;room.started=false;room.finished=true;room.winner=finalRanking[0]?.playerId||null;room.rankings=finalRanking.map(x=>({playerId:x.playerId,name:x.name,score:board?x.position:x.score}));room.lastMessage=board?`🏆 ¡${finalRanking[0]?.name||"Alguien"} ha llegado al final de Clinty Party!`:`🏆 ¡Han terminado los ${g.config.minigamesCount} minijuegos de Clinty Party!`;sendStates(room);}
+function resolveClintyPartyMinigame(room){const g=room.clintyParty,m=g?.minigame;if(!g||!m||g.phase!=="challenge")return;for(const p of room.players)if(!m.submitted[p.id]&&m.type!=="reflejos"){m.submitted[p.id]=true;m.scores[p.id]=m.scores[p.id]||0;}const results=room.players.map(p=>({playerId:p.id,name:p.name,score:Number(m.scores[p.id])||0})).sort((a,b)=>b.score-a.score||Math.random()-.5);g.results=results.map((r,index)=>{let move=0;if(g.mode==="board"){if(index===results.length-1&&results.length>1)move=-2;else move=Math.max(1,results.length-index-1);}if(g.mode==="minigames")g.totalScores[r.playerId]=(g.totalScores[r.playerId]||0)+r.score;else g.positions[r.playerId]=Math.max(0,Math.min(30,(g.positions[r.playerId]||0)+move));return{...r,move,position:g.positions?.[r.playerId]||0};});g.phase="results";g.deadline=Date.now()+5500;room.lastMessage=g.mode==="board"?"¡Minijuego terminado! Los resultados mueven las fichas del tablero.":"¡Minijuego terminado! Preparando la siguiente votación.";sendStates(room);}
+function advanceClintyPartyAfterResults(room){const g=room.clintyParty;if(!g||g.phase!=="results")return;if(g.mode==="board"){const reached=room.players.find(p=>(g.positions[p.id]||0)>=30);if(reached){finishClintyParty(room);return;}const at=g.order.indexOf(g.lastTurnId);g.turnIndex=(at<0?0:(at+1)%g.order.length);g.turnId=g.order[g.turnIndex];g.phase="turn";g.minigame=null;g.results=[];g.deadline=null;room.lastMessage=`Turno de ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}. ¡A tirar los dados!`;sendStates(room);return;}if(g.round>=g.config.minigamesCount){finishClintyParty(room);return;}g.round++;g.phase="vote";g.minigame=null;g.results=[];g.votes={};g.deadline=null;room.lastMessage=`Ronda ${g.round}/${g.config.minigamesCount}: votad qué minijuego toca ahora.`;sendStates(room);}
+
 function sendStates(room) {
     for(const viewer of room.players) {
         const visiblePlayers=room.players.map(player=>{
@@ -570,6 +588,9 @@ function sendStates(room) {
                 torres:room.torres?torresViewFor(room,viewer.id):null,
                 torresSetup:room.torresSetup||{},
                 torresConfig:room.torresConfig||{limit:5},
+                clintyParty:room.clintyParty?clintyPartyViewFor(room,viewer.id):null,
+                clintyPartyConfig:room.clintyPartyConfig||{diceCount:1,mode:"board",minigamesCount:5},
+                pokemonDexGalleries:room.players.map(player=>{const p=getProfile(player.profileId);return{owner:player.name,pokemonDex:Array.isArray(p?.pokemonDex)?p.pokemonDex:[]};}),
                 impostor:room.impostor?impostorPublicState(room.impostor,viewer.id):null,
                 slither:room.slither?{snakes:Object.values(room.slither.snakes),food:room.slither.food}:null,
                 potato:room.potato?potatoView(room,viewer.id):null,
@@ -724,6 +745,9 @@ io.on("connection",socket=>{
         reply({ok:true,reward:1,profile:profilePayload(profile)});
     });
 
+
+    socket.on("pong:reward",({score}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);if(!profile)return reply({ok:false,error:"Perfil no disponible."});if(Number(score)<5)return reply({ok:false,error:"Necesitas llegar a 5 puntos para ganar."});const now=Date.now();if(now-(socket.data.lastPongReward||0)<20000)return reply({ok:false,error:"Ya has recibido una recompensa hace poco. Vuelve a jugar más tarde."});socket.data.lastPongReward=now;const reward=20;profile.coins+=reward;saveDatabase();reply({ok:true,reward,profile:profilePayload(profile)});});
+
     socket.on("fishing:catch",({},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);
         if(!profile)return reply({ok:false,error:"Perfil no disponible."});
@@ -760,6 +784,13 @@ io.on("connection",socket=>{
         })).filter(x=>x.fish.length).slice(0,50);
         reply({ok:true,galleries:entries});
     });
+
+
+    const POKEMON_CATALOG=[
+        {id:"bulbasaur",name:"Bulbasaur",emoji:"🌱",rarity:"Común"},{id:"charmander",name:"Charmander",emoji:"🔥",rarity:"Común"},{id:"squirtle",name:"Squirtle",emoji:"💧",rarity:"Común"},{id:"caterpie",name:"Caterpie",emoji:"🐛",rarity:"Común"},{id:"pidgey",name:"Pidgey",emoji:"🐦",rarity:"Común"},{id:"rattata",name:"Rattata",emoji:"🐭",rarity:"Común"},{id:"pikachu",name:"Pikachu",emoji:"⚡",rarity:"Poco común"},{id:"jigglypuff",name:"Jigglypuff",emoji:"🎵",rarity:"Poco común"},{id:"psyduck",name:"Psyduck",emoji:"🦆",rarity:"Poco común"},{id:"growlithe",name:"Growlithe",emoji:"🐕",rarity:"Poco común"},{id:"abra",name:"Abra",emoji:"🔮",rarity:"Poco común"},{id:"machop",name:"Machop",emoji:"💪",rarity:"Poco común"},{id:"gastly",name:"Gastly",emoji:"👻",rarity:"Raro"},{id:"onix",name:"Onix",emoji:"🪨",rarity:"Raro"},{id:"eevee",name:"Eevee",emoji:"🦊",rarity:"Raro"},{id:"snorlax",name:"Snorlax",emoji:"😴",rarity:"Raro"},{id:"lapras",name:"Lapras",emoji:"🌊",rarity:"Épico"},{id:"dragonite",name:"Dragonite",emoji:"🐉",rarity:"Épico"},{id:"ditto",name:"Ditto",emoji:"🟣",rarity:"Épico"},{id:"mewtwo",name:"Mewtwo",emoji:"🧬",rarity:"Legendario"},{id:"mew",name:"Mew",emoji:"✨",rarity:"Mítico"}
+    ];
+    socket.on("pokemon:catch",({},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const profile=getProfile(socket.data.profileId);if(!profile)return reply({ok:false,error:"Perfil no disponible."});const now=Date.now();if(now-(socket.data.lastPokemonCatch||0)<1200)return reply({ok:false,error:"Espera un momento antes de buscar otro Pokémon."});socket.data.lastPokemonCatch=now;const roll=Math.random();const rarity=roll<.48?"Común":roll<.75?"Poco común":roll<.91?"Raro":roll<.98?"Épico":roll<.997?"Legendario":"Mítico";const pool=POKEMON_CATALOG.filter(p=>p.rarity===rarity);const pokemon=pool[Math.floor(Math.random()*pool.length)];let entry=profile.pokemonDex.find(p=>p.id===pokemon.id);const duplicate=!!entry;if(entry){entry.count=(Number(entry.count)||1)+1;entry.caughtAt=now;}else{entry={...pokemon,count:1,caughtAt:now};profile.pokemonDex.push(entry);}profile.pokemonDex=profile.pokemonDex.slice(0,151);saveDatabase();reply({ok:true,pokemon,duplicate,profile:profilePayload(profile)});const room=rooms.get(socket.data.room);if(room)sendStates(room);});
+    socket.on("pokemon:dex:get",({},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const own=getProfile(socket.data.profileId);if(!own)return reply({ok:false,error:"Perfil no disponible."});const room=rooms.get(socket.data.room);const members=room?room.players:[{name:own.publicName,profileId:socket.data.profileId,id:socket.id}];const galleries=members.map(player=>{const p=getProfile(player.profileId);return{owner:player.id===socket.id?`${player.name||"Tú"} (TÚ)`:player.name||p?.publicName||"Jugador",pokemonDex:Array.isArray(p?.pokemonDex)?p.pokemonDex:[]};});reply({ok:true,galleries});});
 
     socket.on("currency:exchange",({amount}= {},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};const p=getProfile(socket.data.profileId);
@@ -993,7 +1024,7 @@ io.on("connection",socket=>{
 
         const room={
             code,
-            mode:["meme","gartic","escribillo","stop","impostor","slither","potato","jokes","flymoon","torres"].includes(mode)?mode:"who",
+            mode:["meme","gartic","escribillo","stop","impostor","slither","potato","jokes","flymoon","torres","clinty_party"].includes(mode)?mode:"who",
             stopConfig:{categories:["Nombre","Animal","País o ciudad","Comida","Objeto","Profesión","Marca","Personaje","Película o serie","Color"],seconds:90,totalRounds:3},
             stop:null,
             impostorConfig:{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
@@ -1028,6 +1059,8 @@ io.on("connection",socket=>{
             rankings:[],
             rewards:{},
             youtuberChannels:{},
+            clintyParty:null,
+            clintyPartyConfig:{diceCount:1,mode:"board",minigamesCount:5},
             round:0,
             lastMessage:""
         };
@@ -1049,7 +1082,7 @@ io.on("connection",socket=>{
         socket.leave(room.code);delete socket.data.room;
         if(!room.players.length){rooms.delete(room.code);reply({ok:true});return;}
         if(room.hostId===socket.id)room.hostId=room.players[0].id;
-        if(room.started){room.started=false;room.finished=false;room.deadline=null;room.gartic=null;room.meme=null;room.stop=null;room.assignments={};room.guessed=[];room.roundDone=[];room.rankings=[];room.rewards={};room.lastMessage="Un jugador ha salido de la sala. Preparad una nueva partida.";}
+        if(room.started){room.started=false;room.finished=false;room.deadline=null;room.gartic=null;room.meme=null;room.stop=null;room.clintyParty=null;room.assignments={};room.guessed=[];room.roundDone=[];room.rankings=[];room.rewards={};room.lastMessage="Un jugador ha salido de la sala. Preparad una nueva partida.";}
         sendStates(room);reply({ok:true});
     });
 
@@ -1231,7 +1264,7 @@ io.on("connection",socket=>{
         room.stop=null;
         room.impostor=null;
         room.slither=null;
-        room.potato=null;room.jokes=null;room.flymoon=null;
+        room.potato=null;room.jokes=null;room.flymoon=null;room.clintyParty=null;
         room.winner=null;
         room.turnIndex=0;
         room.deadline=null;
@@ -1259,6 +1292,13 @@ io.on("connection",socket=>{
     socket.on("torres:setCategory",({category}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="torres"||room.started)return reply({ok:false,error:"No se puede cambiar ahora."});const value=String(category||"").trim().slice(0,40);if(value.length<2)return reply({ok:false,error:"Escribe una categoría válida."});room.torresSetup=room.torresSetup||{};room.torresSetup[socket.id]=value;sendStates(room);reply({ok:true});});
     socket.on("torres:ask",({targetId,word}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.torres;const clean=String(word||"").trim().replace(/\s+/g," ").slice(0,60);if(!room?.started||room.mode!=="torres"||!g||g.phase!=="play")return reply({ok:false,error:"La partida no está activa."});if(g.turnId!==socket.id||g.pending)return reply({ok:false,error:"No es tu turno."});if(!room.players.some(p=>p.id===targetId)||targetId===socket.id)return reply({ok:false,error:"Elige a otro jugador."});if(!clean)return reply({ok:false,error:"Escribe una palabra."});if((g.towers[targetId]?.words||[]).length>=g.limit)return reply({ok:false,error:"Esa torre ya está llena."});g.pending={from:socket.id,to:targetId,word:clean};room.lastMessage=`${room.players.find(p=>p.id===socket.id)?.name||"Un jugador"} ha propuesto una palabra para una torre.`;sendStates(room);reply({ok:true});});
     socket.on("torres:respond",({accept}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.torres;if(!room?.started||room.mode!=="torres"||!g?.pending||g.pending.to!==socket.id)return reply({ok:false,error:"No tienes una propuesta pendiente."});const pending=g.pending;if(accept){const tower=g.towers[socket.id];if(tower.words.length>=g.limit)return reply({ok:false,error:"Tu torre ya está llena."});tower.words.push(pending.word);room.lastMessage=`${room.players.find(p=>p.id===socket.id)?.name||"El jugador"} ha aceptado una palabra.`;}else room.lastMessage=`${room.players.find(p=>p.id===socket.id)?.name||"El jugador"} ha rechazado la propuesta.`;g.pending=null;const at=room.players.findIndex(p=>p.id===pending.from);g.turnId=room.players[(at+1)%room.players.length].id;if(room.players.every(p=>(g.towers[p.id]?.words||[]).length>=g.limit)){g.phase="finished";room.started=false;room.finished=true;room.lastMessage="🏆 ¡Todas las torres están llenas!";}sendStates(room);reply({ok:true});});
+
+
+    socket.on("clinty:config",({diceCount,mode,minigamesCount}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="clinty_party"||room.hostId!==socket.id||room.started)return reply({ok:false,error:"Solo el anfitrión puede configurar Clinty Party antes de empezar."});room.clintyPartyConfig={diceCount:Math.max(1,Math.min(3,Math.floor(Number(diceCount)||1))),mode:mode==="minigames"?"minigames":"board",minigamesCount:Math.max(1,Math.min(15,Math.floor(Number(minigamesCount)||5)))};sendStates(room);reply({ok:true});});
+    socket.on("clinty:roll",({},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="board"||g.phase!=="turn"||g.turnId!==socket.id)return reply({ok:false,error:"No es tu turno para tirar los dados."});const dice=Array.from({length:g.config.diceCount},()=>1+Math.floor(Math.random()*6));const total=dice.reduce((a,b)=>a+b,0);g.lastRoll={playerId:socket.id,dice,total};g.positions[socket.id]=Math.min(30,(g.positions[socket.id]||0)+total);const position=g.positions[socket.id];if(position>=30){room.lastMessage=`🏆 ¡${room.players.find(p=>p.id===socket.id)?.name||"Un jugador"} ha llegado a la meta!`;finishClintyParty(room);reply({ok:true,dice,total});return;}const tiles={4:"boost",7:"trap",10:"attack",13:"minigame",17:"boost",20:"trap",23:"attack",26:"minigame",29:"boost"};const tile=tiles[position];if(tile==="boost"){g.positions[socket.id]=Math.min(30,position+2);room.lastMessage=`⭐ ¡Casilla impulso! ${room.players.find(p=>p.id===socket.id)?.name} avanza 2 casillas.`;}else if(tile==="trap"){g.positions[socket.id]=Math.max(0,position-3);room.lastMessage=`🕳️ ¡Trampa! ${room.players.find(p=>p.id===socket.id)?.name} retrocede 3 casillas.`;}else if(tile==="attack"){const targets=room.players.filter(p=>p.id!==socket.id).sort((a,b)=>(g.positions[b.id]||0)-(g.positions[a.id]||0));const target=targets[0];if(target){g.positions[target.id]=Math.max(0,(g.positions[target.id]||0)-2);room.lastMessage=`💥 ¡Ataque! ${target.name} retrocede 2 casillas.`;}else room.lastMessage="💥 ¡Casilla de ataque, pero no hay objetivo!";}else if(tile==="minigame"){g.lastTurnId=socket.id;const type=CLINTY_PARTY_GAMES[Math.floor(Math.random()*CLINTY_PARTY_GAMES.length)].id;startClintyPartyMinigame(room,type);reply({ok:true,dice,total,minigame:true});return;}if(g.positions[socket.id]>=30){finishClintyParty(room);reply({ok:true,dice,total});return;}const at=g.order.indexOf(socket.id);g.turnIndex=(at+1)%g.order.length;g.turnId=g.order[g.turnIndex];room.lastMessage+=(tile?" ":"")+` Siguiente turno: ${room.players.find(p=>p.id===g.turnId)?.name||"jugador"}.`;sendStates(room);reply({ok:true,dice,total});});
+    socket.on("clinty:vote",({game}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty;if(!room?.started||room.mode!=="clinty_party"||!g||g.mode!=="minigames"||g.phase!=="vote")return reply({ok:false,error:"Ahora no se está votando un minijuego."});if(!CLINTY_PARTY_GAMES.some(x=>x.id===game))return reply({ok:false,error:"Ese minijuego no existe."});if(g.votes[socket.id])return reply({ok:false,error:"Ya has votado esta ronda."});g.votes[socket.id]=game;if(Object.keys(g.votes).length>=room.players.length){const tally=Object.fromEntries(CLINTY_PARTY_GAMES.map(x=>[x.id,0]));Object.values(g.votes).forEach(id=>tally[id]++);const high=Math.max(...Object.values(tally));const choices=shuffle(Object.keys(tally).filter(id=>tally[id]===high));startClintyPartyMinigame(room,choices[0]);}else sendStates(room);reply({ok:true});});
+    socket.on("clinty:tap",({},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty,m=g?.minigame;if(!room?.started||room.mode!=="clinty_party"||!g||g.phase!=="challenge"||m?.type!=="reflejos"||Date.now()>m.deadline)return reply({ok:false,error:"El reto de reflejos ha terminado."});const now=Date.now();if(now-(m.lastTap[socket.id]||0)<75)return reply({ok:false,error:"Espera un instante entre pulsaciones."});m.lastTap[socket.id]=now;m.scores[socket.id]=(m.scores[socket.id]||0)+1;reply({ok:true,score:m.scores[socket.id]});if(m.scores[socket.id]%4===0)sendStates(room);});
+    socket.on("clinty:submit",({answer}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.clintyParty,m=g?.minigame;if(!room?.started||room.mode!=="clinty_party"||!g||g.phase!=="challenge"||!m||!['trivia','memoria'].includes(m.type))return reply({ok:false,error:"No hay una respuesta que enviar ahora."});if(m.submitted[socket.id])return reply({ok:false,error:"Ya has enviado tu respuesta."});let score=0;if(m.type==="trivia"){const choice=Number(answer);if(!Number.isInteger(choice)||choice<0||choice>=m.options.length)return reply({ok:false,error:"Elige una respuesta válida."});score=choice===m.answer?10:0;}else{const value=String(answer||"").replace(/\s+/g,"").slice(0,8);if(!value)return reply({ok:false,error:"Escribe la secuencia."});score=value===m.pattern?10:0;}m.scores[socket.id]=score;m.submitted[socket.id]=true;reply({ok:true,score});if(Object.keys(m.submitted).length>=room.players.length)resolveClintyPartyMinigame(room);else sendStates(room);});
 
     socket.on("stop:config",({categories,seconds,totalRounds}={},cb)=>{
       const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};
@@ -1362,6 +1402,8 @@ io.on("connection",socket=>{
 
         if(room.players.length<2)
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
+
+        if(room.mode==="clinty_party"){const cfg=room.clintyPartyConfig||{diceCount:1,mode:"board",minigamesCount:5};const order=shuffle(room.players.map(p=>p.id));const mode=cfg.mode==="minigames"?"minigames":"board";room.started=true;room.finished=false;room.winner=null;room.rankings=[];room.clintyParty={mode,config:{diceCount:Math.max(1,Math.min(3,Number(cfg.diceCount)||1)),minigamesCount:Math.max(1,Math.min(15,Number(cfg.minigamesCount)||5))},phase:mode==="minigames"?"vote":"turn",order,turnIndex:0,turnId:order[0],lastTurnId:null,positions:Object.fromEntries(room.players.map(p=>[p.id,0])),totalScores:Object.fromEntries(room.players.map(p=>[p.id,0])),round:1,votes:{},minigame:null,results:[],lastRoll:null,deadline:null};room.lastMessage=mode==="board"?`🎲 ¡Clinty Party empieza! ${room.players.find(p=>p.id===order[0])?.name||"El primer jugador"} comienza.`:`🎮 ¡Clinty Party: modo solo minijuegos! Votad el primer reto.`;cb({ok:true});sendStates(room);return;}
 
         if(room.mode==="potato"){const cfg=room.potatoConfig||{category:"Animales",turnSeconds:10};room.started=true;room.finished=false;room.round=1;room.potato={phase:"answer",category:cfg.category||"Animales",baseSeconds:Math.max(5,Number(cfg.turnSeconds)||10),turnSeconds:Math.max(5,Number(cfg.turnSeconds)||10),turnIndex:0,turnPlayerId:room.players[0].id,currentPlayerId:null,currentWord:"",turnNumber:0,completedTurns:0,eliminated:[],votes:{},usedWords:[],scores:Object.fromEntries(room.players.map(p=>[p.id,0])),invalidations:{},deadline:Date.now()+(Number(cfg.turnSeconds)||10)*1000};room.lastMessage=`Categoría: ${room.potato.category}. ¡${room.players[0].name} tiene la patata!`;cb({ok:true});sendStates(room);return;}
         if(room.mode==="flymoon"){const cfg=room.flymoonConfig||{writeSeconds:45,rounds:5};const categories=Object.keys(FLY_MOON_CATEGORIES);room.started=true;room.finished=false;room.round=1;room.flymoon={phase:"write",round:1,config:{writeSeconds:Math.max(10,Math.min(180,Number(cfg.writeSeconds)||45)),rounds:Math.max(1,Math.min(20,Number(cfg.rounds)||5))},category:categories[Math.floor(Math.random()*categories.length)],answers:{},revealItems:[],scores:Object.fromEntries(room.players.map(p=>[p.id,0])),deadline:Date.now()+Math.max(10,Number(cfg.writeSeconds)||45)*1000};room.lastMessage=`🚀 Fly me to the moon: ${room.flymoon.category}. ¡La respuesta más de nicho gana más puntos!`;cb({ok:true});sendStates(room);return;}
@@ -1602,6 +1644,7 @@ io.on("connection",socket=>{
         room.started=false;
         room.finished=false;
         room.deadline=null;
+        room.clintyParty=null;
         room.assignments={};
         room.guessed=[];
         room.roundDone=[];
@@ -1617,7 +1660,8 @@ io.on("connection",socket=>{
 
 setInterval(()=>{
     for(const room of rooms.values()) {
-        if(room.started&&room.mode==="potato"&&room.potato?.deadline&&Date.now()>=room.potato.deadline){const g=room.potato;if(g.phase==="answer"){const loser=g.turnPlayerId;g.scores[loser]=(g.scores[loser]||0)-1;room.lastMessage=`💥 ¡BOOM! ${room.players.find(p=>p.id===loser)?.name} se quedó sin tiempo y queda eliminado.`;if(eliminatePotatoPlayer(room,loser))nextPotatoTurn(room);}else if(g.phase==="review"){const yes=Object.values(g.votes||{}).filter(v=>v==="yes").length,no=Object.values(g.votes||{}).filter(v=>v==="no").length;if(yes>no){g.scores[g.currentPlayerId]=(g.scores[g.currentPlayerId]||0)+1;room.lastMessage="¡Se acabó la votación! La palabra se da por válida.";finishPotatoTurn(room);}else{g.invalidations[g.currentPlayerId]=(g.invalidations[g.currentPlayerId]||0)+1;g.phase="answer";g.votes={};g.currentWord="";g.currentPlayerId=null;g.deadline=Date.now()+g.turnSeconds*1000;room.lastMessage="Se acabó la votación: la palabra no ha sido validada. ¡Di otra!";sendStates(room);}}}
+        if(room.started&&room.mode==="clinty_party"&&room.clintyParty){const g=room.clintyParty;if(g.phase==="challenge"&&g.minigame?.deadline&&Date.now()>=g.minigame.deadline)resolveClintyPartyMinigame(room);else if(g.phase==="results"&&g.deadline&&Date.now()>=g.deadline)advanceClintyPartyAfterResults(room);}
+        else if(room.started&&room.mode==="potato"&&room.potato?.deadline&&Date.now()>=room.potato.deadline){const g=room.potato;if(g.phase==="answer"){const loser=g.turnPlayerId;g.scores[loser]=(g.scores[loser]||0)-1;room.lastMessage=`💥 ¡BOOM! ${room.players.find(p=>p.id===loser)?.name} se quedó sin tiempo y queda eliminado.`;if(eliminatePotatoPlayer(room,loser))nextPotatoTurn(room);}else if(g.phase==="review"){const yes=Object.values(g.votes||{}).filter(v=>v==="yes").length,no=Object.values(g.votes||{}).filter(v=>v==="no").length;if(yes>no){g.scores[g.currentPlayerId]=(g.scores[g.currentPlayerId]||0)+1;room.lastMessage="¡Se acabó la votación! La palabra se da por válida.";finishPotatoTurn(room);}else{g.invalidations[g.currentPlayerId]=(g.invalidations[g.currentPlayerId]||0)+1;g.phase="answer";g.votes={};g.currentWord="";g.currentPlayerId=null;g.deadline=Date.now()+g.turnSeconds*1000;room.lastMessage="Se acabó la votación: la palabra no ha sido validada. ¡Di otra!";sendStates(room);}}}
         else if(room.started&&room.mode==="jokes"&&room.jokes?.deadline&&Date.now()>=room.jokes.deadline){const g=room.jokes;if(g.phase==="write"){for(const p of room.players)if(!g.submissions[p.id])g.submissions[p.id]={id:p.id,name:p.name,text:"(No envió ningún chiste)"};beginJokesVote(room);}else if(g.phase==="vote")advanceJokes(room);}
         else if(room.started&&room.mode==="flymoon"&&room.flymoon?.deadline&&Date.now()>=room.flymoon.deadline){const g=room.flymoon;if(g.phase==="write"){g.phase="reveal";g.deadline=Date.now()+6500;g.revealItems=room.players.map(p=>{const answer=g.answers[p.id]||"(Sin respuesta)";const key=flyNorm(answer),list=FLY_MOON_CATEGORIES[g.category]||[];let index=list.findIndex(x=>flyNorm(x)===key);if(index<0){const unique=new Set(Object.values(g.answers).map(flyNorm));index=Math.min(6,Math.max(0,unique.size-1));}const points=(index+1)*10;if(g.answers[p.id])g.scores[p.id]=(g.scores[p.id]||0)+points;return{playerId:p.id,name:p.name,answer,points:g.answers[p.id]?points:0};});room.lastMessage=`🚀 ¡Respuestas de ${g.category}!`;sendStates(room);}else if(g.phase==="reveal"){if(g.round>=g.config.rounds){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.rankings=room.players.map(p=>({playerId:p.id,name:p.name,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);room.lastMessage="🏆 ¡Fin de Fly me to the moon!";}else{g.round++;g.phase="write";g.category=Object.keys(FLY_MOON_CATEGORIES)[Math.floor(Math.random()*Object.keys(FLY_MOON_CATEGORIES).length)];g.answers={};g.revealItems=[];g.deadline=Date.now()+g.config.writeSeconds*1000;room.lastMessage=`Ronda ${g.round}/${g.config.rounds}: ${g.category}. ¡A pensar!`;}sendStates(room);}}
         else if(room.started&&room.mode==="slither"&&room.slither){
