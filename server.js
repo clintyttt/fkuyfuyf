@@ -474,6 +474,9 @@ function memeViewFor(room,viewerId){const g=room.meme;const current=g.items?.[g.
 function beginMemeReveal(room){const g=room.meme;if(!g||g.phase!="cook")return;for(const p of room.players){if(!g.submissions[p.id])g.submissions[p.id]={id:p.id,playerName:p.name,image:"",caption:"(Sin frase)"};}g.items=shuffle(Object.values(g.submissions));g.currentIndex=0;g.votes={};g.phase="vote";g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage="¡Empieza la votación de memes!";sendStates(room);}
 function advanceMeme(room){const g=room.meme;if(!g||g.phase!=="vote")return;const item=g.items[g.currentIndex];if(item){for(const [voter,vote] of Object.entries(g.votes||{})){if(voter===item.id)continue;const delta=vote==="god"?10:vote==="trash"?-5:0;g.scores[voter]=(g.scores[voter]||0);g.scores[item.id]=(g.scores[item.id]||0)+delta;}}g.currentIndex++;g.votes={};if(g.currentIndex>=g.items.length){if(g.round>=g.totalRounds){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.lastMessage="🏆 ¡Podio final de Make It Meme!";}else{g.round++;g.phase="cook";g.submissions={};g.items=[];g.currentIndex=0;g.deadline=Date.now()+g.config.cookSeconds*1000;room.lastMessage=`Ronda ${g.round}/${g.totalRounds}: ¡a cocinar memes!`;}}else{g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage=`Votad el meme ${g.currentIndex+1}/${g.items.length}.`;}sendStates(room);}
 
+function potatoView(room,viewerId){const g=room.potato;return{phase:g.phase,category:g.category,turnPlayerId:g.turnPlayerId,currentPlayerId:g.currentPlayerId,currentWord:g.currentWord,deadline:g.deadline,myVotes:g.votes||{},players:room.players.map(p=>({id:p.id,name:p.name,score:g.scores?.[p.id]||0,invalidations:g.invalidations?.[p.id]||0})),};}
+function jokesView(room,viewerId){const g=room.jokes;const item=g.items?.[g.currentIndex];return{phase:g.phase,deadline:g.deadline,currentIndex:g.currentIndex,items:g.items||[],mySubmitted:!!g.submissions?.[viewerId],currentItem:item?{id:item.id,name:item.name,text:item.text,isMine:item.id===viewerId,myVote:g.votes?.[viewerId]??null}:null,ranking:room.players.map(p=>({id:p.id,name:p.name,score:g.scores?.[p.id]||0})).sort((a,b)=>b.score-a.score)};}
+
 function sendStates(room) {
     for(const viewer of room.players) {
         const visiblePlayers=room.players.map(player=>{
@@ -511,6 +514,8 @@ function sendStates(room) {
                 stop:room.stop?stopViewFor(room,viewer.id):null,
                 impostor:room.impostor?impostorPublicState(room.impostor,viewer.id):null,
                 slither:room.slither?{snakes:Object.values(room.slither.snakes),food:room.slither.food}:null,
+                potato:room.potato?potatoView(room,viewer.id):null,
+                jokes:room.jokes?jokesView(room,viewer.id):null,
                 impostorConfig:room.impostorConfig||{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
                 players:visiblePlayers,
                 hostId:room.hostId,
@@ -628,6 +633,11 @@ function advanceTurn(room,message) {
 function finishTurn(room,message) {
     advanceTurn(room,message);
 }
+function finishPotatoTurn(room){const g=room.potato;g.completedTurns=(g.completedTurns||0)+1;if(g.completedTurns>=room.players.length*3){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.rankings=room.players.map(p=>({playerId:p.id,name:p.name,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);room.lastMessage="¡Se acabó La Patata! Este es el podio.";sendStates(room);return;}nextPotatoTurn(room);}
+function nextPotatoTurn(room){const g=room.potato;g.turnIndex=(g.turnIndex+1)%room.players.length;g.turnPlayerId=room.players[g.turnIndex].id;g.phase="answer";g.currentPlayerId=null;g.currentWord="";g.votes={};g.turnNumber++;g.turnSeconds=Math.max(3,g.baseSeconds-g.turnNumber);g.deadline=Date.now()+g.turnSeconds*1000;room.lastMessage=`La patata pasa a ${room.players[g.turnIndex].name}. ¡${g.turnSeconds} segundos!`;sendStates(room);}
+function beginJokesVote(room){const g=room.jokes;g.items=shuffle(Object.values(g.submissions));g.currentIndex=0;g.phase="vote";g.votes={};g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage="¡Empieza el escenario! Votad XDLOL o ESCORIA.";sendStates(room);}
+function advanceJokes(room){const g=room.jokes;g.currentIndex++;g.votes={};if(g.currentIndex>=g.items.length){g.phase="podium";g.deadline=null;room.finished=true;room.started=false;room.rankings=room.players.map(p=>({playerId:p.id,name:p.name,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);room.lastMessage="¡Se acabó el escenario de chistes! Este es el podio.";}else{g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage=`Votad el chiste ${g.currentIndex+1}/${g.items.length}.`;}sendStates(room);}
+
 io.on("connection",socket=>{
 
     socket.on("profile:get",({profileId},cb)=>{
@@ -921,12 +931,14 @@ io.on("connection",socket=>{
 
         const room={
             code,
-            mode:["meme","gartic","escribillo","stop","impostor","slither"].includes(mode)?mode:"who",
+            mode:["meme","gartic","escribillo","stop","impostor","slither","potato","jokes"].includes(mode)?mode:"who",
             stopConfig:{categories:["Nombre","Animal","País o ciudad","Comida","Objeto","Profesión","Marca","Personaje","Película o serie"],seconds:90,totalRounds:3},
             stop:null,
             impostorConfig:{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
             impostor:null,
             slither:null,
+            potato:null,potatoConfig:{category:"Animales",turnSeconds:10},
+            jokes:null,jokesConfig:{writeSeconds:60,voteSeconds:15},
             escribilloConfig:{words:[],drawSeconds:75,clueCount:3,totalRounds:3},
             escribillo:null,
             garticMode:"normal",
@@ -1083,6 +1095,7 @@ io.on("connection",socket=>{
         room.stop=null;
         room.impostor=null;
         room.slither=null;
+        room.potato=null;room.jokes=null;
         room.winner=null;
         room.turnIndex=0;
         room.deadline=null;
@@ -1092,8 +1105,8 @@ io.on("connection",socket=>{
         room.rewards={};
         room.round=0;
         room.assignments={};
-        room.cards={};
-        room.lastMessage="¡Nueva partida! Todos deben elegir un personaje nuevo.";
+        // Conserva los personajes para que ¿Quién es Quién? pueda reiniciarse sin volver a cargarlos.
+        room.lastMessage="¡Nueva partida preparada! El anfitrión ya puede empezar.";
 
         reply({ok:true});
         sendStates(room);
@@ -1177,6 +1190,17 @@ io.on("connection",socket=>{
 
     socket.on("impostor:guess",({word}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.impostor;if(!room?.started||room.mode!=="impostor"||!g||g.phase!=="talk"||g.roles[socket.id]!=="impostor"||!g.alive.includes(socket.id))return reply({ok:false,error:"Solo puedes intentar adivinar durante la charla."});g.guessesUsed=g.guessesUsed||{};if(g.guessesUsed[socket.id])return reply({ok:false,error:"Ya has usado tu intento esta ronda. Espera a que termine la votación."});const attempt=String(word||"").trim().slice(0,80);if(!attempt)return reply({ok:false,error:"Escribe una palabra."});g.guessesUsed[socket.id]=true;if(normalizeImpostorWord(attempt)===normalizeImpostorWord(g.word)){finishImpostor(room,"impostores",`¡El impostor ${g.names[socket.id]} ha descubierto la palabra ${g.word}! ¡Ganan los impostores!`);reply({ok:true,correct:true});}else{room.lastMessage=`${g.names[socket.id]} ha gastado su intento de adivinar. Tendrá otra oportunidad después de la votación.`;sendStates(room);reply({ok:false,error:"No es esa palabra. Has gastado tu único intento de esta ronda; espera hasta después de la votación."});} });
 
+    socket.on("potato:config",({category,turnSeconds}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="potato"||room.hostId!==socket.id||room.started)return reply({ok:false,error:"Solo el anfitrión puede configurar La Patata antes de empezar."});const clean=String(category||"").trim().slice(0,80);if(!clean)return reply({ok:false,error:"Escribe una categoría."});room.potatoConfig={category:clean,turnSeconds:Math.max(5,Math.min(30,Number(turnSeconds)||10))};sendStates(room);reply({ok:true});});
+    socket.on("jokes:config",({writeSeconds,voteSeconds}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="jokes"||room.hostId!==socket.id||room.started)return reply({ok:false,error:"Solo el anfitrión puede configurar los tiempos."});room.jokesConfig={writeSeconds:Math.max(15,Math.min(180,Number(writeSeconds)||60)),voteSeconds:Math.max(5,Math.min(60,Number(voteSeconds)||15))};sendStates(room);reply({ok:true});});
+    function finishPotatoTurn(room){const g=room.potato;g.completedTurns=(g.completedTurns||0)+1;if(g.completedTurns>=room.players.length*3){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.rankings=room.players.map(p=>({playerId:p.id,name:p.name,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);room.lastMessage="¡Se acabó La Patata! Este es el podio.";sendStates(room);return;}nextPotatoTurn(room);}
+    function nextPotatoTurn(room){const g=room.potato;g.turnIndex=(g.turnIndex+1)%room.players.length;g.turnPlayerId=room.players[g.turnIndex].id;g.phase="answer";g.currentPlayerId=null;g.currentWord="";g.votes={};g.turnNumber++;g.turnSeconds=Math.max(3,g.baseSeconds-g.turnNumber);g.deadline=Date.now()+g.turnSeconds*1000;room.lastMessage=`La patata pasa a ${room.players[g.turnIndex].name}. ¡${g.turnSeconds} segundos!`;sendStates(room);}
+    socket.on("potato:word",({word}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.potato;if(!room?.started||room.mode!=="potato"||!g||g.phase!=="answer"||g.turnPlayerId!==socket.id)return reply({ok:false,error:"No tienes la patata ahora."});const clean=String(word||"").trim().slice(0,60);if(!clean)return reply({ok:false,error:"Escribe una palabra."});g.currentWord=clean;g.currentPlayerId=socket.id;g.phase="review";g.votes={};g.deadline=Date.now()+Math.max(5,g.turnSeconds)*1000;room.lastMessage=`${room.players.find(p=>p.id===socket.id)?.name} ha dicho: ${clean}. ¿Es válida?`;sendStates(room);reply({ok:true});});
+    socket.on("potato:invalidate",({targetId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.potato;if(!room?.started||room.mode!=="potato"||!g||g.phase!=="review"||targetId!==g.currentPlayerId||socket.id===targetId)return reply({ok:false,error:"No puedes invalidar esta respuesta."});if(Object.prototype.hasOwnProperty.call(g.votes,socket.id))return reply({ok:false,error:"Ya has votado."});g.votes[socket.id]=true;const eligible=room.players.filter(p=>p.id!==targetId).length,invalid=Object.values(g.votes).filter(Boolean).length,required=Math.ceil(eligible/2);if(invalid>=required){g.invalidations[targetId]=(g.invalidations[targetId]||0)+1;g.phase="answer";g.votes={};g.deadline=Date.now()+g.turnSeconds*1000;room.lastMessage=`¡Respuesta invalidada! La patata vuelve a ${room.players.find(p=>p.id===targetId)?.name}.`; }else if(Object.keys(g.votes).length>=eligible){g.scores[targetId]=(g.scores[targetId]||0)+1;finishPotatoTurn(room);}else room.lastMessage=`Votos para invalidar: ${invalid}/${required}.`;sendStates(room);reply({ok:true});});
+    socket.on("jokes:submit",({text}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.jokes;if(!room?.started||room.mode!=="jokes"||!g||g.phase!=="write")return reply({ok:false,error:"Ya no se pueden enviar chistes."});const clean=String(text||"").trim().slice(0,400);if(clean.length<2)return reply({ok:false,error:"Escribe un chiste."});if(g.submissions[socket.id])return reply({ok:false,error:"Ya has enviado tu chiste."});g.submissions[socket.id]={id:socket.id,name:room.players.find(p=>p.id===socket.id)?.name||"Jugador",text:clean};if(Object.keys(g.submissions).length>=room.players.length)beginJokesVote(room);else sendStates(room);reply({ok:true});});
+    function beginJokesVote(room){const g=room.jokes;g.items=shuffle(Object.values(g.submissions));g.currentIndex=0;g.phase="vote";g.votes={};g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage="¡Empieza el escenario! Votad XDLOL o ESCORIA.";sendStates(room);}
+    function advanceJokes(room){const g=room.jokes;g.currentIndex++;g.votes={};if(g.currentIndex>=g.items.length){g.phase="podium";g.deadline=null;room.finished=true;room.started=false;room.rankings=room.players.map(p=>({playerId:p.id,name:p.name,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);room.lastMessage="¡Se acabó el escenario de chistes! Este es el podio.";}else{g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage=`Votad el chiste ${g.currentIndex+1}/${g.items.length}.`;}sendStates(room);}
+    socket.on("jokes:vote",({vote}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.jokes,item=g?.items?.[g.currentIndex];if(!room?.started||room.mode!=="jokes"||!g||g.phase!=="vote"||!item)return reply({ok:false,error:"No hay chiste para votar."});if(item.id===socket.id)return reply({ok:false,error:"No puedes votar tu propio chiste."});if(Object.prototype.hasOwnProperty.call(g.votes,socket.id))return reply({ok:false,error:"Ya has votado."});const v=Number(vote);if(![-1,1].includes(v))return reply({ok:false,error:"Voto no válido."});g.votes[socket.id]=v;g.scores[item.id]=(g.scores[item.id]||0)+v;const eligible=room.players.length-1;if(Object.keys(g.votes).length>=eligible)advanceJokes(room);else sendStates(room);reply({ok:true});});
+
     socket.on("game:start",cb=>{
         const room=rooms.get(socket.data.room);
 
@@ -1192,6 +1216,9 @@ io.on("connection",socket=>{
 
         if(room.players.length<2)
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
+
+        if(room.mode==="potato"){const cfg=room.potatoConfig||{category:"Animales",turnSeconds:10};room.started=true;room.finished=false;room.round=1;room.potato={phase:"answer",category:cfg.category||"Animales",baseSeconds:Math.max(5,Number(cfg.turnSeconds)||10),turnSeconds:Math.max(5,Number(cfg.turnSeconds)||10),turnIndex:0,turnPlayerId:room.players[0].id,currentPlayerId:null,currentWord:"",turnNumber:0,completedTurns:0,votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),invalidations:{},deadline:Date.now()+(Number(cfg.turnSeconds)||10)*1000};room.lastMessage=`Categoría: ${room.potato.category}. ¡${room.players[0].name} tiene la patata!`;cb({ok:true});sendStates(room);return;}
+        if(room.mode==="jokes"){const cfg=room.jokesConfig||{writeSeconds:60,voteSeconds:15};room.started=true;room.finished=false;room.jokes={phase:"write",config:{writeSeconds:Math.max(15,Math.min(180,Number(cfg.writeSeconds)||60)),voteSeconds:Math.max(5,Math.min(60,Number(cfg.voteSeconds)||15))},submissions:{},items:[],currentIndex:0,votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),deadline:Date.now()+(Number(cfg.writeSeconds)||60)*1000};room.lastMessage="¡Escribid vuestro mejor chiste antes de que acabe el tiempo!";cb({ok:true});sendStates(room);return;}
 
         if(room.mode==="slither"){
             if(room.players.length<2)return cb({ok:false,error:"Slither necesita al menos 2 jugadores."});
@@ -1427,7 +1454,9 @@ io.on("connection",socket=>{
 
 setInterval(()=>{
     for(const room of rooms.values()) {
-        if(room.started&&room.mode==="slither"&&room.slither){
+        if(room.started&&room.mode==="potato"&&room.potato?.deadline&&Date.now()>=room.potato.deadline){const g=room.potato;if(g.phase==="answer"){room.lastMessage="¡Se acabó el tiempo! La patata pasa al siguiente jugador.";nextPotatoTurn(room);}else{g.scores[g.currentPlayerId]=(g.scores[g.currentPlayerId]||0)+1;finishPotatoTurn(room);}}
+        else if(room.started&&room.mode==="jokes"&&room.jokes?.deadline&&Date.now()>=room.jokes.deadline){const g=room.jokes;if(g.phase==="write"){for(const p of room.players)if(!g.submissions[p.id])g.submissions[p.id]={id:p.id,name:p.name,text:"(No envió ningún chiste)"};beginJokesVote(room);}else if(g.phase==="vote")advanceJokes(room);}
+        else if(room.started&&room.mode==="slither"&&room.slither){
             const g=room.slither, speed=12, worldW=2000, worldH=1600;
             for(const snake of Object.values(g.snakes||{})){
                 if(!snake.alive)continue;
