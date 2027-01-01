@@ -619,7 +619,6 @@ canvas.addEventListener("pointerdown",e=>{
 
     drawing=true;
     lastPoint=p;
-    saveUndo();
     canvas.setPointerCapture(e.pointerId);
 });
 
@@ -639,6 +638,7 @@ canvas.addEventListener("pointermove",e=>{
 });
 
 function stopDrawing(){
+    if(drawing) saveUndo();
     drawing=false;
     lastPoint=null;
 }
@@ -647,8 +647,9 @@ canvas.addEventListener("pointerup",stopDrawing);
 canvas.addEventListener("pointercancel",stopDrawing);
 
 $("clearCanvas").onclick=()=>{
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
     saveUndo();
-    resetCanvas();
 };
 
 // CARGAR UNA IMAGEN PROPIA EN EL EDITOR DE AVATAR
@@ -1010,6 +1011,7 @@ $("startBtn").onclick=()=>{
 // ESCRIBILLO
 function renderEscribillo(){const e=room?.escribillo;if(!e)return;if(e.phase==="draw"&&window._lastEscribilloPhase!=="draw"){clearEscribilloCanvas();eObserveCtx.fillStyle="#fff";eObserveCtx.fillRect(0,0,700,420);window._eLastImage="";}window._lastEscribilloPhase=e.phase;["escribilloChoose","escribilloDraw","escribilloObserve","escribilloVote","escribilloPodium"].forEach(id=>$(id).classList.add("hidden"));$("escribilloRound").textContent=`Ronda ${e.round||1}/${e.totalRounds||1} · Dibuja: ${e.drawerName||"Jugador"}`;$("escribilloStatus").textContent=room.lastMessage||"";const guessedIds=new Set((e.guessed||[]).map(x=>room.players.find(p=>p.name===x.name)?.id));$("escribilloPlayers").innerHTML=room.players.map(p=>`<div class="player ${guessedIds.has(p.id)?"unlocked":""}" style="border-color:${guessedIds.has(p.id)?"var(--green)":"var(--border)"};color:${guessedIds.has(p.id)?"var(--green)":"var(--text)"}"><strong>${esc(p.name)}</strong><div class="small">${p.id===e.drawerId?"🎨 Dibujando":guessedIds.has(p.id)?"✅ ¡Adivinó!":"Pensando…"}</div><strong>${Number(e.scores?.[p.id]||0)} puntos</strong></div>`).join("");if(e.deadline){const left=Math.max(0,Math.ceil((e.deadline-Date.now())/1000));$("escribilloCountdown").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;}else $("escribilloCountdown").textContent="";$("escribilloAttempts").innerHTML=(e.attempts||[]).length?(e.attempts||[]).map(a=>`<div><strong>${esc(a.name)}:</strong> ${esc(a.guess)} ${a.correct?"<span style=\"color:var(--green)\">✓</span>":""}</div>`).join(""):'Todavía no hay intentos.';if(e.phase==="choose"){if(e.isDrawer){$("escribilloChoose").classList.remove("hidden");$("escribilloOptions").innerHTML=(e.options||[]).map(w=>`<button data-word="${esc(w)}">${esc(w)}</button>`).join("");$("escribilloOptions").querySelectorAll("button").forEach(b=>b.onclick=()=>socket.emit("escribillo:choose",{word:b.dataset.word},r=>{if(!r?.ok)toast(r?.error||"No se pudo elegir.");}));}else{$("escribilloStatus").textContent=`${e.drawerName} está eligiendo una palabra…`;}}else if(e.phase==="draw"){if(e.isDrawer){$("escribilloDraw").classList.remove("hidden");$("escribilloSecretWord").textContent=e.word||"";}else{$("escribilloObserve").classList.remove("hidden");$("escribilloMask").textContent=e.mask||"_ _ _";$("escribilloCharCount").textContent=`(${e.maskCount??0})`;if(e.drawing&&e.drawing!==window._eLastImage){window._eLastImage=e.drawing;const im=new Image();im.onload=()=>eObserveCtx.drawImage(im,0,0,700,420);im.src=e.drawing;}$("escribilloGuessArea").classList.toggle("hidden",!!e.myGuessed);$("escribilloGuessStatus").textContent=e.myGuessed?"¡Has acertado! Espera a los demás.":"";}}else if(e.phase==="vote"){if(!e.isDrawer){$("escribilloVote").classList.remove("hidden");$("escribilloVoteStatus").textContent=e.myVote?"Tu voto ya está registrado.":"";$("escribilloLike").disabled=!!e.myVote;$("escribilloDislike").disabled=!!e.myVote;}else{$("escribilloObserve").classList.remove("hidden");$("escribilloMask").textContent=e.word||"";$("escribilloCharCount").textContent=`(${e.maskCount??0})`;if(e.drawing&&e.drawing!==window._eLastImage){window._eLastImage=e.drawing;const im=new Image();im.onload=()=>eObserveCtx.drawImage(im,0,0,700,420);im.src=e.drawing;}$("escribilloGuessArea").classList.add("hidden");}}else if(e.phase==="podium"){$("escribilloPodium").classList.remove("hidden");$("escribilloRanking").innerHTML=(e.ranking||[]).map((p,i)=>`<div class="rank-row"><strong>${["🥇","🥈","🥉"][i]||`${i+1}.`} ${esc(p.name)}</strong><strong>${p.score} puntos</strong></div>`).join("");$("escribilloNewGame").classList.toggle("hidden",room.hostId!==socket.id);}}
 $("saveEscribilloConfig").onclick=()=>socket.emit("escribillo:config",{words:$("escribilloWords").value,drawSeconds:Number($("escribilloTime").value),clueCount:Number($("escribilloClues").value),totalRounds:Number($("escribilloRounds").value)},r=>toast(r?.ok?"Configuración de Escribillo guardada.":(r?.error||"Error al guardar.")));
+$("saveStopConfig").onclick=()=>{const categories=$("stopCategories").value.split("\n").map(x=>x.trim()).filter(Boolean);socket.emit("stop:config",{categories,seconds:Number($("stopTime").value),totalRounds:Number($("stopRounds").value)},r=>toast(r?.ok?"Configuración de Stop guardada.":(r?.error||"No se pudo guardar.")));};
 $("escribilloSendDrawing").onclick=()=>{const image=$("escribilloCanvas").toDataURL("image/jpeg",.72);socket.emit("escribillo:drawing",{image},r=>{if(!r?.ok)toast(r?.error||"No se pudo enviar.");else toast("Dibujo enviado.");});};
 function submitEscribilloGuess(){const value=$("escribilloGuessInput").value.trim();if(!value)return;socket.emit("escribillo:guess",{guess:value},r=>{if(!r?.ok)toast(r?.error||"No se ha acertado.");else{toast(`¡Correcto! +${r.points} puntos`);$("escribilloGuessInput").value="";}});}
 $("escribilloGuessBtn").onclick=submitEscribilloGuess;
