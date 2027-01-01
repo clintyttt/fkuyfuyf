@@ -34,7 +34,7 @@ const IMPOSTOR_CATEGORIES = {
   "Música":["Guitarra", "Piano", "Batería", "Violín", "Flauta", "Saxofón", "Arpa", "Trompeta", "Theremín", "Nyckelharpa", "Didyeridú", "Clavicordio"],
   "Internet":["YouTube", "Twitch", "Reddit", "Discord", "Wikipedia", "4chan", "Tumblr", "TikTok", "Vine", "Newgrounds", "Speedrun.com", "Know Your Meme"],
   "Memes":["Doge", "Cheems", "Trollface", "Pepe the Frog", "Nyan Cat", "Big Floppa", "Maxwell the Cat", "Skibidi Toilet", "Quandale Dingle", "Gigachad", "Pop Cat", "Hampter", "Grumpy Cat", "Keyboard Cat", "Rickroll", "This is fine"],
-  "Palabras":["Petrichor", "Serendipia", "Ephemeral", "Susurro", "Desoxirribonucleico", "Anticonstitucionalmente", "Limerencia", "Inefable", "Paralelepípedo", "Esternocleidomastoideo", "Ucronía", "Melifluo", "Resiliencia", "Ataraxia", "Nefelibata", "Zangolotino"]
+  "Palabras":["Petrichor", "Serendipia", "Ephemeral", "Susurro", "Desoxirribonucleico", "Anticonstitucionalmente", "Inefable", "Paralelepípedo", "Esternocleidomastoideo", "Ucronía", "Melifluo", "Resiliencia", "Ataraxia", "Nefelibata", "Zangolotino"]
 };
 function normalizeImpostorWord(v){return String(v||"").trim().toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
 function impostorPublicState(g,viewerId){return {phase:g.phase,deadline:g.deadline,round:g.round,alive:g.alive.map(id=>({id,name:g.names[id]})),votes:Object.keys(g.votes||{}).length,requiredVotes:g.alive.length,eliminated:g.eliminated||null,result:g.result||null,config:{impostors:g.config.impostors,talkSeconds:g.config.talkSeconds,voteSeconds:g.config.voteSeconds,hint:g.config.hint},myRole:g.roles[viewerId]||null,myWord:g.roles[viewerId]==="civil"?g.word:null,myCategory:g.roles[viewerId]==="impostor"&&g.config.hint?g.category:null,canGuess:g.roles[viewerId]==="impostor"&&g.alive.includes(viewerId)&&g.phase==="talk"&&!g.guessesUsed?.[viewerId],myGuessUsed:!!g.guessesUsed?.[viewerId],myVoted:!!g.votes[viewerId],chat:(g.chat||[]).slice(-60),players:g.players.map(p=>({id:p.id,name:p.name,alive:g.alive.includes(p.id),isMe:p.id===viewerId}))};}
@@ -1276,7 +1276,21 @@ io.on("connection",socket=>{
             const max=Math.min(3,room.players.length-1),count=Math.max(1,Math.min(max,Number(cfg.impostors)||1));
             const categories=cfg.category==="Todas"?Object.keys(IMPOSTOR_CATEGORIES):[cfg.category];
             const category=categories[Math.floor(Math.random()*categories.length)];const words=IMPOSTOR_CATEGORIES[category];const word=words[Math.floor(Math.random()*words.length)];
-            const ids=shuffle(room.players.map(p=>p.id));const roles={};ids.forEach((id,index)=>roles[id]=index<count?"impostor":"civil");
+            // Reparto equilibrado: prioriza a quienes menos veces han sido impostor
+            // durante la vida de esta sala. Entre los empatados, elige al azar.
+            room.impostorHistory=room.impostorHistory||{};
+            const playerIds=room.players.map(p=>p.id);
+            for(const id of playerIds){
+                const previous=Number(room.impostorHistory[id]||0);
+                room.impostorHistory[id]=Number.isFinite(previous)&&previous>=0?previous:0;
+            }
+            const sortedByHistory=shuffle([...playerIds]).sort((a,b)=>
+                room.impostorHistory[a]-room.impostorHistory[b]
+            );
+            const chosenImpostors=sortedByHistory.slice(0,count);
+            const roles={};
+            for(const id of playerIds) roles[id]=chosenImpostors.includes(id)?"impostor":"civil";
+            for(const id of chosenImpostors) room.impostorHistory[id]++;
             room.started=true;room.finished=false;room.winner=null;room.round=1;room.deadline=null;
             room.impostor={phase:"talk",round:1,word,category,roles,players:room.players.map(p=>({id:p.id,name:p.name})),names:Object.fromEntries(room.players.map(p=>[p.id,p.name])),alive:room.players.map(p=>p.id),votes:{},guessesUsed:{},chat:[],eliminated:null,result:null,config:{impostors:count,talkSeconds:Math.max(20,Math.min(300,Number(cfg.talkSeconds)||90)),voteSeconds:Math.max(10,Math.min(120,Number(cfg.voteSeconds)||30)),hint:!!cfg.hint},deadline:Date.now()+Math.max(20,Math.min(300,Number(cfg.talkSeconds)||90))*1000};
             room.lastMessage="¡Impostor ha comenzado! Haced preguntas para descubrir quién no conoce la palabra.";cb({ok:true});sendStates(room);return;
