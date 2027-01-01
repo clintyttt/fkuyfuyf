@@ -331,7 +331,7 @@ function stopViewFor(room,viewerId) {
 function finishStopRound(room){
  const g=room.stop;if(!g)return;
  if(g.round>=g.totalRounds){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.lastMessage="🏆 ¡Partida de Stop terminada!";sendStates(room);return;}
- g.round++;g.phase="write";g.letter="ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)];g.answers={};g.votes={};g.reviewItems=[];g.reviewIndex=0;g.locked=false;g.stopperName="";g.deadline=Date.now()+g.seconds*1000;room.round=g.round;room.lastMessage=`Ronda ${g.round}: letra ${g.letter}. ¡A escribir!`;sendStates(room);
+ g.round++;g.phase="write";g.letter="ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)];g.categories=shuffle([...(g.allCategories||g.categories)]).slice(0,9);g.answers={};g.votes={};g.reviewItems=[];g.reviewIndex=0;g.locked=false;g.stopperName="";g.deadline=Date.now()+g.seconds*1000;room.round=g.round;room.lastMessage=`Ronda ${g.round}: letra ${g.letter}. ¡A escribir!`;sendStates(room);
 }
 function beginStopReview(room,stopperName){
  const g=room.stop;if(!g||g.phase!=="write")return;
@@ -1213,7 +1213,7 @@ io.on("connection",socket=>{
 
         if(room.mode==="stop"){
             const cfg=room.stopConfig||{};if(!cfg.categories?.length)return cb({ok:false,error:"Configura al menos una categoría."});
-            room.started=true;room.finished=false;room.round=1;room.stop={phase:"write",letter:"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)],round:1,totalRounds:cfg.totalRounds||3,seconds:cfg.seconds||90,categories:cfg.categories,categoryIndex:0,answers:{},votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),reviewItems:[],reviewIndex:0,locked:false,deadline:Date.now()+(cfg.seconds||90)*1000};room.lastMessage=`Stop: letra ${room.stop.letter}. ¡Tenéis ${room.stop.seconds} segundos!`;cb({ok:true});sendStates(room);return;
+            const allCategories=[...cfg.categories];const selectedCategories=shuffle([...allCategories]).slice(0,9);room.started=true;room.finished=false;room.round=1;room.stop={phase:"write",letter:"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)],round:1,totalRounds:cfg.totalRounds||3,seconds:cfg.seconds||90,categories:selectedCategories,allCategories,categoryIndex:0,answers:{},votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),reviewItems:[],reviewIndex:0,locked:false,deadline:Date.now()+(cfg.seconds||90)*1000};room.lastMessage=`Stop: letra ${room.stop.letter}. ¡Tenéis ${room.stop.seconds} segundos!`;cb({ok:true});sendStates(room);return;
         }
 
         if(room.mode==="escribillo"){
