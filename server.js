@@ -511,6 +511,27 @@ function advanceMeme(room){const g=room.meme;if(!g||g.phase!=="vote")return;cons
 function potatoView(room,viewerId){const g=room.potato;return{phase:g.phase,category:g.category,turnPlayerId:g.turnPlayerId,currentPlayerId:g.currentPlayerId,currentWord:g.currentWord,deadline:g.deadline,myVote:g.votes?.[viewerId]??null,voteCount:Object.keys(g.votes||{}).length,playerCount:room.players.length,players:room.players.map(p=>({id:p.id,name:p.name,score:g.scores?.[p.id]||0,invalidations:g.invalidations?.[p.id]||0,eliminated:(g.eliminated||[]).includes(p.id)})),};}
 function jokesView(room,viewerId){const g=room.jokes;const item=g.items?.[g.currentIndex];return{phase:g.phase,round:g.round||1,totalRounds:g.config?.rounds||1,deadline:g.deadline,currentIndex:g.currentIndex,items:g.items||[],mySubmitted:!!g.submissions?.[viewerId],currentItem:item?{id:item.id,name:item.name,text:item.text,isMine:item.id===viewerId,myVote:g.votes?.[viewerId]??null}:null,ranking:room.players.map(p=>({id:p.id,name:p.name,score:g.scores?.[p.id]||0})).sort((a,b)=>b.score-a.score)};}
 
+function ensureYoutuberChannel(room,playerId){
+    room.youtuberChannels=room.youtuberChannels||{};
+    if(!room.youtuberChannels[playerId]){
+        const player=room.players.find(p=>p.id===playerId);
+        room.youtuberChannels[playerId]={playerId,playerName:player?.name||"Jugador",subs:0,views:0,videos:[]};
+    }
+    const channel=room.youtuberChannels[playerId];
+    const player=room.players.find(p=>p.id===playerId);
+    if(player)channel.playerName=player.name;
+    if(!Array.isArray(channel.videos))channel.videos=[];
+    return channel;
+}
+function youtuberViewFor(room){
+    return {channels:room.players.map(player=>{
+        const channel=ensureYoutuberChannel(room,player.id);
+        return {playerId:player.id,playerName:player.name,subs:Number(channel.subs)||0,views:Number(channel.views)||0,
+            videos:channel.videos.map(video=>({id:video.id,title:video.title,description:video.description,thumbImage:video.thumbImage,views:video.views,likes:video.likes,subs:video.subs,
+                comments:(video.comments||[]).slice(-35).map(comment=>({id:comment.id,name:comment.name,text:comment.text,at:comment.at}))}))};
+    })};
+}
+
 function sendStates(room) {
     for(const viewer of room.players) {
         const visiblePlayers=room.players.map(player=>{
@@ -554,6 +575,7 @@ function sendStates(room) {
                 potato:room.potato?potatoView(room,viewer.id):null,
                 jokes:room.jokes?jokesView(room,viewer.id):null,
                 flymoon:room.flymoon?flyView(room,viewer.id):null,
+                youtuber:youtuberViewFor(room),
                 flymoonConfig:room.flymoonConfig||{writeSeconds:45,rounds:5},
                 impostorConfig:room.impostorConfig||{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
                 players:visiblePlayers,
@@ -1005,6 +1027,7 @@ io.on("connection",socket=>{
             roundDone:[],
             rankings:[],
             rewards:{},
+            youtuberChannels:{},
             round:0,
             lastMessage:""
         };
@@ -1022,7 +1045,7 @@ io.on("connection",socket=>{
         const room=rooms.get(socket.data.room);
         if(!room){reply({ok:true});return;}
         room.players=room.players.filter(p=>p.id!==socket.id);
-        delete room.cards[socket.id];delete room.assignments[socket.id];
+        delete room.cards[socket.id];delete room.assignments[socket.id];if(room.youtuberChannels)delete room.youtuberChannels[socket.id];
         socket.leave(room.code);delete socket.data.room;
         if(!room.players.length){rooms.delete(room.code);reply({ok:true});return;}
         if(room.hostId===socket.id)room.hostId=room.players[0].id;
@@ -1030,7 +1053,26 @@ io.on("connection",socket=>{
         sendStates(room);reply({ok:true});
     });
 
-    socket.on("room:kick",({targetId}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const room=rooms.get(socket.data.room);if(!room)return reply({ok:false,error:"Sala no encontrada."});if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede expulsar jugadores."});if(room.started)return reply({ok:false,error:"No puedes expulsar durante una partida."});if(targetId===socket.id)return reply({ok:false,error:"No puedes expulsarte a ti mismo."});const target=room.players.find(p=>p.id===targetId);if(!target)return reply({ok:false,error:"Jugador no encontrado."});room.players=room.players.filter(p=>p.id!==targetId);delete room.cards[targetId];const client=io.sockets.sockets.get(targetId);if(client){client.leave(room.code);delete client.data.room;client.emit("room:kicked","El anfitrión te ha expulsado de la sala.");}room.lastMessage=`${target.name} ha sido expulsado de la sala.`;sendStates(room);reply({ok:true});});
+    socket.on("room:kick",({targetId}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room);
+        if(!room)return reply({ok:false,error:"Sala no encontrada."});
+        if(room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede expulsar jugadores."});
+        if(room.started)return reply({ok:false,error:"No puedes expulsar durante una partida."});
+        const id=String(targetId||"");
+        if(!id)return reply({ok:false,error:"Selecciona un jugador."});
+        if(id===socket.id)return reply({ok:false,error:"No puedes expulsarte a ti mismo."});
+        const target=room.players.find(p=>String(p.id)===id);
+        if(!target)return reply({ok:false,error:"Jugador no encontrado."});
+        room.players=room.players.filter(p=>String(p.id)!==id);
+        delete room.cards[id];delete room.assignments[id];
+        if(room.youtuberChannels)delete room.youtuberChannels[id];
+        const client=io.sockets.sockets.get(id);
+        if(client){client.leave(room.code);delete client.data.room;client.emit("room:kicked","El anfitrión te ha expulsado de la sala.");}
+        room.lastMessage=`${target.name} ha sido expulsado de la sala.`;
+        sendStates(room);
+        reply({ok:true,targetName:target.name});
+    });
 
     socket.on("room:join",({code,name},cb)=>{
         if(!socket.data.profileId)
@@ -1062,6 +1104,57 @@ io.on("connection",socket=>{
 
         cb({ok:true});
         sendStates(room);
+    });
+
+    // Canales del simulador de YouTuber: compartidos únicamente con jugadores de esta sala.
+    socket.on("youtuber:publish",({title,description,thumbImage}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room);
+        if(!room||!room.players.some(p=>p.id===socket.id))return reply({ok:false,error:"Entra en una sala para publicar en tu canal compartido."});
+        const cleanTitle=String(title||"").trim().slice(0,90);
+        const cleanDescription=String(description||"").trim().slice(0,400);
+        const image=String(thumbImage||"");
+        if(cleanTitle.length<3)return reply({ok:false,error:"El título debe tener al menos 3 caracteres."});
+        if(!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>180000)
+            return reply({ok:false,error:"La miniatura no es válida o pesa demasiado. Reduce el detalle del dibujo e inténtalo otra vez."});
+        const channel=ensureYoutuberChannel(room,socket.id);
+        if(channel.videos.length>=6)return reply({ok:false,error:"Tu canal ya tiene 6 vídeos en esta sala. Elimina uno para publicar otro."});
+        const views=35+Math.floor(Math.random()*966);
+        const likes=Math.floor(views*(.04+Math.random()*.16));
+        const subs=Math.max(1,Math.floor(likes*(.08+Math.random()*.2)));
+        const video={id:`yt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`,title:cleanTitle,description:cleanDescription,thumbImage:image,views,likes,subs,comments:[]};
+        channel.videos.push(video);channel.views+=views;channel.subs+=subs;
+        reply({ok:true,video:{...video,comments:[]}});
+        sendStates(room);
+    });
+
+    socket.on("youtuber:delete",({videoId}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room);
+        if(!room||!room.players.some(p=>p.id===socket.id))return reply({ok:false,error:"No estás en una sala."});
+        const channel=ensureYoutuberChannel(room,socket.id);
+        const index=channel.videos.findIndex(video=>video.id===String(videoId||""));
+        if(index<0)return reply({ok:false,error:"No se encontró ese vídeo en tu canal."});
+        channel.videos.splice(index,1);
+        reply({ok:true});sendStates(room);
+    });
+
+    socket.on("youtuber:comment",({channelId,videoId,text}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room);
+        if(!room||!room.players.some(p=>p.id===socket.id))return reply({ok:false,error:"No estás en una sala."});
+        const ownerId=String(channelId||"");
+        if(!room.players.some(p=>p.id===ownerId))return reply({ok:false,error:"Ese canal ya no está en la sala."});
+        const channel=ensureYoutuberChannel(room,ownerId);
+        const video=channel.videos.find(item=>item.id===String(videoId||""));
+        if(!video)return reply({ok:false,error:"Ese vídeo ya no existe."});
+        const cleanText=String(text||"").trim().slice(0,240);
+        if(!cleanText)return reply({ok:false,error:"Escribe un comentario antes de publicarlo."});
+        video.comments=Array.isArray(video.comments)?video.comments:[];
+        if(video.comments.length>=35)video.comments.shift();
+        const author=room.players.find(p=>p.id===socket.id);
+        video.comments.push({id:`c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,7)}`,playerId:socket.id,name:author?.name||"Jugador",text:cleanText,at:Date.now()});
+        reply({ok:true});sendStates(room);
     });
 
     socket.on("gartic:setMode",({mode},cb)=>{
