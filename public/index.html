@@ -68,7 +68,7 @@ Película o serie</textarea><div class="row"><label>Tiempo antes del STOP autom�
 <section id="artPage" class="panel hidden"><h2>🎨 Galería de Arte</h2><p class="muted">Dibuja una obra, ponle precio en ClintyCoins y publícala para que otros jugadores puedan comprarla.</p><label>Título del dibujo</label><input id="artTitle" maxlength="40" placeholder="Mi obra maestra"><canvas id="artCanvas" width="600" height="420" style="width:min(100%,700px);background:white;border:2px solid #777;border-radius:12px;display:block;margin:10px auto;touch-action:none"></canvas><div class="toolbar"><button type="button" id="artPencil">✏️ Lápiz</button><button type="button" id="artEraser" class="secondary">🧽 Goma</button><button type="button" id="artFill" class="secondary">🪣 Cubo</button><button type="button" id="artUndo" class="secondary">↶ Deshacer</button></div><div class="row"><label>Color<input id="artColor" type="color" value="#222222"></label><label>Tamaño del pincel<input id="artSize" type="range" min="1" max="32" value="5"></label><label>Precio (ClintyCoins)<input id="artPrice" type="number" min="1" max="100000" value="10"></label></div><div class="toolbar"><button id="artClear" class="secondary">Borrar dibujo</button><button id="artPublish">Publicar a la venta</button></div><p id="artMessage" class="small"></p><h3>🛍️ Obras de otros jugadores</h3><div id="artMarket" class="grid"></div></section>
 <section id="pacmanPage" class="panel hidden"><h2>👾 Pac-Man</h2><p class="muted">Come todos los puntos, evita los fantasmas y supera niveles cada vez más complicados.</p><canvas id="pacmanCanvas" width="600" height="520" style="width:min(100%,600px);background:#050510;border:2px solid #5b65ff;border-radius:12px;display:block;margin:10px auto;touch-action:none"></canvas><div class="row"><strong>Nivel: <span id="pacLevel">1</span></strong><strong>Puntos: <span id="pacScore">0</span></strong><button id="pacStart">Empezar / Reiniciar</button></div><p id="pacMessage" class="small">Usa WASD, flechas o los botones táctiles para moverte.</p><div class="pac-controls" style="display:grid;grid-template-columns:repeat(3,64px);gap:7px;justify-content:center;margin:12px auto"><span></span><button type="button" class="secondary" data-pac-dir="0,-1">⬆️</button><span></span><button type="button" class="secondary" data-pac-dir="-1,0">⬅️</button><button type="button" class="secondary" data-pac-dir="0,1">⬇️</button><button type="button" class="secondary" data-pac-dir="1,0">➡️</button></div></section>
 <section id="invadersPage" class="panel hidden"><h2>🚀 Space Invaders</h2><p class="muted">Destruye las oleadas de alienígenas antes de que lleguen abajo. Muévete con A/D o las flechas y dispara con ESPACIO.</p><canvas id="invadersCanvas" width="720" height="500" style="width:min(100%,720px);background:#050512;border:2px solid #6b72ff;border-radius:12px;display:block;margin:10px auto;touch-action:none"></canvas><div class="row"><strong>Puntos: <span id="invadersScore">0</span></strong><strong>Vidas: <span id="invadersLives">3</span></strong><button id="invadersStart">Empezar / Reiniciar</button></div><div class="toolbar" style="justify-content:center"><button type="button" class="secondary" id="invadersLeft">⬅️</button><button type="button" id="invadersFire">🔫 Disparar</button><button type="button" class="secondary" id="invadersRight">➡️</button></div><p id="invadersMessage" class="small">¡Pulsa empezar para jugar!</p></section>
-<section id="youtuberPage" class="panel hidden"><h2>▶️ Simulador de YouTuber</h2><p class="muted">Crea vídeos, dibuja tus propias miniaturas, elige títulos y conversa con tus espectadores.</p><div class="row"><div><strong>👥 Suscriptores: <span id="ytSubs">0</span></strong></div><div><strong>👁️ Visualizaciones: <span id="ytViews">0</span></strong></div><div><strong>💜 Gastersitos: <span id="ytCoins">0</span></strong></div></div><label>Título del vídeo</label><input id="ytTitle" maxlength="90" placeholder="¡Mi primer vídeo!"><label>Idea / descripción</label><textarea id="ytDescription" maxlength="400" rows="2" placeholder="¿De qué trata el vídeo?"></textarea><h3>🖼️ Diseña tu miniatura</h3><p class="small muted">Dibuja directamente en este lienzo. Puedes cambiar color y tamaño, borrar y deshacer.</p><canvas id="ytThumbCanvas" width="640" height="360" style="width:min(100%,700px);background:white;border:2px solid var(--purple);border-radius:12px;display:block;margin:10px auto;touch-action:none"></canvas><div class="toolbar"><button type="button" id="ytPencil">✏️ Lápiz</button><button type="button" id="ytEraser" class="secondary">🧽 Goma</button><button type="button" id="ytFill" class="secondary">🪣 Cubo</button><button type="button" id="ytUndo" class="secondary">↶ Deshacer</button><button type="button" id="ytThumbClear" class="secondary">Limpiar miniatura</button></div><div class="row"><label>Color<input id="ytColor" type="color" value="#45236b"></label><label>Tamaño<input id="ytSize" type="range" min="1" max="40" value="8"></label></div><div class="toolbar"><button id="ytPublish">📤 Publicar vídeo</button></div><p id="ytMessage" class="small"></p><h3>🪏 ¡Destruye la pala!</h3><p class="muted">Pulsa el botón para romper la pala y ver cómo se desmonta.</p><div id="ytShovel" style="font-size:5rem;text-align:center;margin:12px auto;min-height:100px;display:grid;place-items:center;transform-origin:center">🪏</div><button id="ytDestroyShovel" class="secondary" type="button">💥 Destruir pala</button><p id="ytShovelMessage" class="small"></p><h3>📺 Tu canal</h3><div id="ytVideos" class="grid"></div><h3>💬 Comentarios</h3><div id="ytComments"></div></section>
+<section id="youtuberPage" class="panel hidden"><h2>▶️ Simulador de YouTuber</h2><p class="muted">Crea vídeos, dibuja tus propias miniaturas, elige títulos y conversa con tus espectadores.</p><div class="row"><div><strong>👥 Suscriptores: <span id="ytSubs">0</span></strong></div><div><strong>👁️ Visualizaciones: <span id="ytViews">0</span></strong></div><div><strong>💜 Gastersitos: <span id="ytCoins">0</span></strong></div></div><label>Título del vídeo</label><input id="ytTitle" maxlength="90" placeholder="¡Mi primer vídeo!"><label>Idea / descripción</label><textarea id="ytDescription" maxlength="400" rows="2" placeholder="¿De qué trata el vídeo?"></textarea><h3>🖼️ Diseña tu miniatura</h3><p class="small muted">Dibuja directamente en este lienzo. Puedes cambiar color y tamaño, borrar y deshacer.</p><canvas id="ytThumbCanvas" width="640" height="360" style="width:min(100%,700px);background:white;border:2px solid var(--purple);border-radius:12px;display:block;margin:10px auto;touch-action:none"></canvas><div class="toolbar"><button type="button" id="ytPencil">✏️ Lápiz</button><button type="button" id="ytEraser" class="secondary">🧽 Goma</button><button type="button" id="ytFill" class="secondary">🪣 Cubo</button><button type="button" id="ytUndo" class="secondary">↶ Deshacer</button><button type="button" id="ytThumbClear" class="secondary">Limpiar miniatura</button></div><div class="row"><label>Color<input id="ytColor" type="color" value="#45236b"></label><label>Tamaño<input id="ytSize" type="range" min="1" max="40" value="8"></label></div><div class="toolbar"><button id="ytPublish">📤 Publicar vídeo</button></div><p id="ytMessage" class="small"></p><h3>🪏 ¡Destruye la pala!</h3><p class="muted">Pulsa el botón para romper la pala y ver cómo se desmonta.</p><div id="ytShovel" style="font-size:5rem;text-align:center;margin:12px auto;min-height:100px;display:grid;place-items:center;transform-origin:center">🪏</div><button id="ytDestroyShovel" class="secondary" type="button">💥 Destruir pala</button><p id="ytShovelMessage" class="small"></p><h3>📺 Tu canal</h3><div id="ytVideos" class="grid"></div><h3>🌐 Canales de los jugadores de tu sala</h3><p class="small muted">Abre los canales de los demás jugadores, mira sus vídeos y deja comentarios.</p><div id="ytRoomChannels" class="grid"></div><div id="ytViewedChannel"></div><h3>💬 Comentarios de tu canal</h3><div id="ytComments"></div></section>
 <section id="dinoPage" class="panel hidden"><h2>🦖 Clinty Dino Run</h2><p class="muted">Juega mientras esperas en cualquier modo. Cada 100 puntos equivalen a 1 Gastersito.</p><canvas id="dinoCanvas" width="760" height="230" style="width:100%;background:#f5f2e8;border-radius:12px;touch-action:manipulation"></canvas><div class="row"><strong>Puntos: <span id="dinoScore">0</span></strong><button id="dinoStart">Empezar / Reiniciar</button><button id="dinoClaim" class="secondary">Canjear puntos</button></div><p id="dinoMessage" class="small">Pulsa ESPACIO, ↑ o toca para saltar.</p></section>
 
 </div><div id="toast" class="hidden"></div>
@@ -713,6 +713,7 @@ socket.on("room:update",data=>{
         show("lobby");
         renderLobby();
     }
+    if($("youtuberPage") && !$("youtuberPage").classList.contains("hidden")) ytRender();
 });
 
 socket.on("room:kicked",message=>{room=null;show("home");toast(message||"Has sido expulsado de la sala.");});
@@ -958,6 +959,22 @@ $("clickerButton").onclick=()=>{
 };
 setInterval(flushClickerClicks,2000);
 
+// Delegación: los botones se crean dinámicamente dentro de la lista de jugadores.
+$("lobbyPlayers").addEventListener("click",event=>{
+    const button=event.target.closest(".kick-player");
+    if(!button)return;
+    if(!room||room.hostId!==socket.id){toast("Solo el anfitrión puede expulsar jugadores.");return;}
+    const targetId=button.dataset.player;
+    if(!targetId)return;
+    if(!confirm("¿Expulsar a este jugador de la sala?"))return;
+    button.disabled=true;
+    socket.timeout(7000).emit("room:kick",{targetId},(timeoutError,result)=>{
+        if(timeoutError){button.disabled=false;toast("El servidor no respondió. Comprueba la conexión e inténtalo otra vez.");return;}
+        if(!result?.ok){button.disabled=false;toast(result?.error||"No se pudo expulsar.");return;}
+        toast("Jugador expulsado de la sala.");
+    });
+});
+
 function renderLobby(){
     if(!room)return;
     $("pongWait").classList.remove("hidden");
@@ -982,7 +999,6 @@ function renderLobby(){
     $("garticModeSelect").value=room.garticMode||"normal";
     if(room.garticWriteSeconds)$("garticWriteTime").value=String(room.garticWriteSeconds);
     if(room.garticDrawSeconds)$("garticDrawTime").value=String(room.garticDrawSeconds);
-    document.querySelectorAll(".kick-player").forEach(b=>b.onclick=()=>{if(confirm("¿Expulsar a este jugador de la sala?"))socket.emit("room:kick",{targetId:b.dataset.player},r=>{if(!r?.ok)toast(r?.error||"No se pudo expulsar.");});});
     $("startBtn").textContent=room.mode==="torres"?"🏰 Empezar Torres":room.mode==="potato"?"🥔 Empezar La Patata":room.mode==="jokes"?"🎤 Empezar Escenario de chistes":room.mode==="flymoon"?"🚀 Empezar Fly me to the moon":room.mode==="meme"?"😂 Empezar Make It Meme":room.mode==="gartic"?"Empezar Gartic Phone":room.mode==="escribillo"?"Empezar Escribillo":room.mode==="stop"?"Empezar Stop":room.mode==="impostor"?"🕵️ Empezar Impostor":"Empezar partida";
     $("cardMsg").textContent="Puedes guardar o reemplazar tu personaje antes de iniciar la partida.";
     $("codeDisplay").textContent=room.code;
@@ -995,7 +1011,7 @@ function renderLobby(){
                 ${p.hasCard?"✓ Personaje listo":"Esperando personaje"}
             </div>
             ${p.id===socket.id&&mySticker()?`<div class="sticker-display">${mySticker()}</div>`:""}
-            ${room.hostId===socket.id&&p.id!==socket.id?`<button class="secondary kick-player" data-player="${p.id}">🚫 Expulsar</button>`:""}
+            ${room.hostId===socket.id&&p.id!==socket.id?`<button type="button" class="secondary kick-player" data-player="${esc(p.id)}">🚫 Expulsar</button>`:""}
         </div>
     `).join("");
 
@@ -1427,14 +1443,91 @@ function ytFloodFill(x,y){const w=640,h=360,img=ytCtx.getImageData(0,0,w,h),d=im
 ytCanvas.addEventListener("pointerdown",e=>{const p=ytPoint(e);if(ytTool==="fill"){ytSaveUndo();ytFloodFill(p.x,p.y);return;}ytSaveUndo();ytDown=true;ytLast=p;ytCanvas.setPointerCapture(e.pointerId);ytCtx.fillStyle=ytTool==="eraser"?"#fff":$("ytColor").value;ytCtx.beginPath();ytCtx.arc(p.x,p.y,Number($("ytSize").value)/2,0,Math.PI*2);ytCtx.fill();});
 ytCanvas.addEventListener("pointermove",e=>{if(!ytDown)return;const p=ytPoint(e);ytCtx.strokeStyle=ytTool==="eraser"?"#fff":$("ytColor").value;ytCtx.lineWidth=Number($("ytSize").value);ytCtx.lineCap="round";ytCtx.lineJoin="round";ytCtx.beginPath();ytCtx.moveTo(ytLast.x,ytLast.y);ytCtx.lineTo(p.x,p.y);ytCtx.stroke();ytLast=p;});for(const ev of ["pointerup","pointercancel","pointerleave"])ytCanvas.addEventListener(ev,()=>ytDown=false);
 $("ytPencil").onclick=()=>ytSetTool("pencil");$("ytEraser").onclick=()=>ytSetTool("eraser");$("ytFill").onclick=()=>ytSetTool("fill");$("ytUndo").onclick=()=>{const prev=ytHistory.pop();if(prev)ytCtx.putImageData(prev,0,0);};$("ytThumbClear").onclick=()=>{ytSaveUndo();ytCtx.fillStyle="#fff";ytCtx.fillRect(0,0,640,360);};
-function ytRender(){
- $("ytSubs").textContent=ytState.subs.toLocaleString("es-ES");$("ytViews").textContent=ytState.views.toLocaleString("es-ES");$("ytCoins").textContent=ytState.coins;
- $("ytVideos").innerHTML=ytState.videos.length?ytState.videos.slice().reverse().map(v=>`<article class="shop-item"><img src="${v.thumbImage||""}" alt="Miniatura de ${esc(v.title)}" style="width:100%;max-width:420px;aspect-ratio:16/9;object-fit:contain;background:white;border-radius:9px"><strong>${esc(v.title)}</strong><p class="small">${esc(v.description)}</p><p>👁️ ${v.views} · 👍 ${v.likes} · 👥 +${v.subs}</p></article>`).join(""):'<p class="muted">Todavía no has publicado vídeos.</p>';
- const comments=ytState.videos.flatMap((v,vi)=>v.comments.map((c,ci)=>({v,vi,c,ci})));
- $("ytComments").innerHTML=comments.length?comments.slice().reverse().map(({v,vi,c,ci})=>`<div class="shop-item" style="text-align:left"><strong>${esc(c.name)}</strong><p>${esc(c.text)}</p>${c.reply?`<p class="status">Tu respuesta: ${esc(c.reply)}</p>`:`<input id="ytReply${vi}_${ci}" maxlength="180" placeholder="Escribe una respuesta"><button data-yt-reply="${vi},${ci}">Responder</button>`}</div>`).join(""):'<p class="muted">Los comentarios aparecerán cuando publiques vídeos.</p>';
- $("ytComments").querySelectorAll("[data-yt-reply]").forEach(b=>b.onclick=()=>{const [vi,ci]=b.dataset.ytReply.split(",").map(Number),field=$("ytReply"+vi+"_"+ci),reply=field.value.trim();if(!reply)return;ytState.videos[vi].comments[ci].reply=reply;ytSave();ytRender();});
+let ytSelectedChannelId=null;
+function ytRenderRoom(){
+ const host=$("ytRoomChannels"),view=$("ytViewedChannel");
+ if(!room||!Array.isArray(room.youtuber?.channels)){
+  host.innerHTML='<p class="muted">Entra en una sala para visitar los canales de los demás jugadores.</p>';
+  view.innerHTML="";return;
+ }
+ const others=room.youtuber.channels.filter(ch=>ch.playerId!==socket.id);
+ if(!others.length){host.innerHTML='<p class="muted">Todavía no hay otros canales en esta sala.</p>';view.innerHTML="";return;}
+ if(!others.some(ch=>ch.playerId===ytSelectedChannelId))ytSelectedChannelId=others[0].playerId;
+ host.innerHTML=others.map(ch=>`<article class="shop-item"><strong>▶️ ${esc(ch.playerName)}</strong><p class="small">${ch.videos.length} vídeo(s) · ${Number(ch.subs||0).toLocaleString("es-ES")} suscriptores</p><button type="button" class="secondary" data-yt-view-channel="${esc(ch.playerId)}">Ver canal</button></article>`).join("");
+ host.querySelectorAll("[data-yt-view-channel]").forEach(button=>button.onclick=()=>{ytSelectedChannelId=button.dataset.ytViewChannel;ytRenderRoom();});
+ const selected=others.find(ch=>ch.playerId===ytSelectedChannelId);
+ if(!selected){view.innerHTML="";return;}
+ view.innerHTML=`<div class="panel" style="margin-top:12px"><h3>📺 Canal de ${esc(selected.playerName)}</h3>${selected.videos.length?selected.videos.slice().reverse().map(video=>`<article class="shop-item yt-video-card" style="text-align:left"><img src="${esc(video.thumbImage||"")}" alt="Miniatura de ${esc(video.title)}" style="width:100%;max-width:420px;aspect-ratio:16/9;object-fit:contain;background:white;border-radius:9px"><strong>${esc(video.title)}</strong><p class="small">${esc(video.description||"")}</p><p>👁️ ${Number(video.views||0).toLocaleString("es-ES")} · 👍 ${Number(video.likes||0).toLocaleString("es-ES")} · 👥 +${Number(video.subs||0)}</p><div class="yt-video-comments"><strong>💬 Comentarios</strong>${video.comments?.length?video.comments.map(comment=>`<p class="small"><strong>${esc(comment.name)}:</strong> ${esc(comment.text)}</p>`).join(""):'<p class="small muted">Sé el primero en comentar.</p>'}</div><textarea class="yt-room-comment-input" maxlength="240" rows="2" placeholder="Escribe un comentario..."></textarea><button type="button" data-yt-room-comment="${esc(video.id)}" data-yt-room-owner="${esc(selected.playerId)}">Comentar</button></article>`).join(""):'<p class="muted">Este jugador todavía no ha publicado vídeos.</p>'}</div>`;
+ view.querySelectorAll("[data-yt-room-comment]").forEach(button=>button.onclick=()=>{
+  const card=button.closest(".yt-video-card"),field=card?.querySelector(".yt-room-comment-input"),text=field?.value.trim();
+  if(!text){if(field)field.focus();return;}
+  button.disabled=true;
+  socket.emit("youtuber:comment",{channelId:button.dataset.ytRoomOwner,videoId:button.dataset.ytRoomComment,text},result=>{
+   button.disabled=false;
+   if(!result?.ok){toast(result?.error||"No se pudo publicar el comentario.");return;}
+   if(field)field.value="";
+   toast("Comentario publicado.");
+  });
+ });
 }
-$("ytPublish").onclick=()=>{const title=$("ytTitle").value.trim(),description=$("ytDescription").value.trim();if(title.length<3){$("ytMessage").textContent="Escribe un título de al menos 3 caracteres.";return;}const views=35+Math.floor(Math.random()*966),likes=Math.floor(views*(.04+Math.random()*.16)),subs=Math.max(1,Math.floor(likes*(.08+Math.random()*.2))),reward=Math.max(1,Math.floor(views/180));const names=["PixelFan","LunaGamer","PezAzul","ClintyEnjoyer","RetroKid","Nube_23"],texts=["¡Buen vídeo!","Haz una segunda parte.","La miniatura me llamó la atención.","Me he reído mucho 😂","¿Puedes probar otro juego?"];ytState.videos.push({title,description,thumbImage:ytCanvas.toDataURL("image/png"),views,likes,subs,comments:Array.from({length:Math.min(4,1+Math.floor(Math.random()*4))},()=>({name:names[Math.floor(Math.random()*names.length)],text:texts[Math.floor(Math.random()*texts.length)],reply:""}))});ytState.views+=views;ytState.subs+=subs;ytState.coins+=reward;ytSave();$("ytTitle").value="";$("ytDescription").value="";$("ytMessage").textContent=`¡Vídeo publicado! +${subs} suscriptores, ${views} visualizaciones y ${reward} monedas del canal.`;ytRender();};
+function ytRender(){
+ const ownRoomChannel=room?.youtuber?.channels?.find(ch=>ch.playerId===socket.id)||null;
+ const ownVideos=ownRoomChannel
+  ?[...ytState.videos.filter(v=>!v.roomVideoId).map((video)=>({video,isServer:false,localIndex:ytState.videos.indexOf(video)})),...ownRoomChannel.videos.map(video=>({video,isServer:true,localIndex:-1}))]
+  :ytState.videos.map((video,localIndex)=>({video,isServer:false,localIndex}));
+ $("ytSubs").textContent=ytState.subs.toLocaleString("es-ES");
+ $("ytViews").textContent=ytState.views.toLocaleString("es-ES");
+ $("ytCoins").textContent=ytState.coins;
+ $("ytVideos").innerHTML=ownVideos.length?ownVideos.slice().reverse().map(({video,isServer,localIndex})=>`<article class="shop-item yt-own-video" style="text-align:left"><img src="${video.thumbImage||""}" alt="Miniatura de ${esc(video.title)}" style="width:100%;max-width:420px;aspect-ratio:16/9;object-fit:contain;background:white;border-radius:9px"><strong>${esc(video.title)}</strong><p class="small">${esc(video.description||"")}</p><p>👁️ ${Number(video.views||0).toLocaleString("es-ES")} · 👍 ${Number(video.likes||0).toLocaleString("es-ES")} · 👥 +${Number(video.subs||0)}</p>${isServer?`<button type="button" class="secondary" data-yt-server-delete="${esc(video.id)}">🗑️ Eliminar vídeo</button>`:`<button type="button" class="secondary" data-yt-local-delete="${localIndex}">🗑️ Eliminar vídeo</button>`}</article>`).join(""):'<p class="muted">Todavía no has publicado vídeos.</p>';
+ $("ytVideos").querySelectorAll("[data-yt-server-delete]").forEach(button=>button.onclick=()=>{
+  const videoId=button.dataset.ytServerDelete;
+  if(!confirm("¿Eliminar este vídeo de tu canal?"))return;
+  button.disabled=true;
+  socket.emit("youtuber:delete",{videoId},result=>{
+   if(!result?.ok){button.disabled=false;toast(result?.error||"No se pudo eliminar el vídeo.");return;}
+   const localIndex=ytState.videos.findIndex(v=>v.roomVideoId===videoId);
+   if(localIndex>=0)ytState.videos.splice(localIndex,1);
+   ytSave();ytRender();
+  });
+ });
+ $("ytVideos").querySelectorAll("[data-yt-local-delete]").forEach(button=>button.onclick=()=>{
+  const index=Number(button.dataset.ytLocalDelete),video=ytState.videos[index];if(!video)return;
+  if(!confirm(`¿Eliminar el vídeo «${video.title}»?`))return;
+  ytState.videos.splice(index,1);ytSave();ytRender();
+ });
+ const roomComments=ownRoomChannel?ownRoomChannel.videos.flatMap(video=>(video.comments||[]).map(comment=>({title:video.title,comment}))):[];
+ const localComments=ytState.videos.filter(video=>!ownRoomChannel||!video.roomVideoId).flatMap((v,vi)=>v.comments.map((c,ci)=>({v,vi,c,ci})));
+ const commentsMarkup=roomComments.map(({title,comment})=>`<div class="shop-item" style="text-align:left"><strong>En «${esc(title)}»</strong><p><strong>${esc(comment.name)}:</strong> ${esc(comment.text)}</p></div>`);
+ const localCommentsMarkup=localComments.slice().reverse().map(({v,vi,c,ci})=>`<div class="shop-item" style="text-align:left"><strong>${esc(c.name)}</strong><p>${esc(c.text)}</p>${c.reply?`<p class="status">Tu respuesta: ${esc(c.reply)}</p>`:`<input id="ytReply${vi}_${ci}" maxlength="180" placeholder="Escribe una respuesta"><button data-yt-reply="${vi},${ci}">Responder</button>`}</div>`);
+ $("ytComments").innerHTML=[...commentsMarkup,...localCommentsMarkup].reverse().join("")||'<p class="muted">Todavía no hay comentarios en tus vídeos.</p>';
+ $("ytComments").querySelectorAll("[data-yt-reply]").forEach(b=>b.onclick=()=>{const [vi,ci]=b.dataset.ytReply.split(",").map(Number),field=$("ytReply"+vi+"_"+ci),reply=field.value.trim();if(!reply)return;ytState.videos[vi].comments[ci].reply=reply;ytSave();ytRender();});
+ ytRenderRoom();
+}
+$("ytPublish").onclick=()=>{
+ const title=$("ytTitle").value.trim(),description=$("ytDescription").value.trim();
+ if(title.length<3){$("ytMessage").textContent="Escribe un título de al menos 3 caracteres.";return;}
+ const thumbImage=ytCanvas.toDataURL("image/jpeg",0.72);
+ const names=["PixelFan","LunaGamer","PezAzul","ClintyEnjoyer","RetroKid","Nube_23"],texts=["¡Buen vídeo!","Haz una segunda parte.","La miniatura me llamó la atención.","Me he reído mucho 😂","¿Puedes probar otro juego?"];
+ const finishPublish=video=>{
+  const reward=Math.max(1,Math.floor(Number(video.views||0)/180));
+  ytState.videos.push({title:video.title,description:video.description,thumbImage:video.thumbImage,views:video.views,likes:video.likes,subs:video.subs,roomVideoId:video.id||null,comments:Array.from({length:Math.min(4,1+Math.floor(Math.random()*4))},()=>({name:names[Math.floor(Math.random()*names.length)],text:texts[Math.floor(Math.random()*texts.length)],reply:""}))});
+  ytState.views+=video.views;ytState.subs+=video.subs;ytState.coins+=reward;ytSave();
+  $("ytTitle").value="";$("ytDescription").value="";
+  $("ytMessage").textContent=`¡Vídeo publicado! +${video.subs} suscriptores, ${video.views} visualizaciones y ${reward} monedas del canal.`;
+  ytRender();
+ };
+ if(room&&room.players?.some(p=>p.id===socket.id)){
+  $("ytPublish").disabled=true;
+  socket.emit("youtuber:publish",{title,description,thumbImage},result=>{
+   $("ytPublish").disabled=false;
+   if(!result?.ok){$("ytMessage").textContent=result?.error||"No se pudo publicar el vídeo.";return;}
+   finishPublish(result.video);
+  });
+  return;
+ }
+ const views=35+Math.floor(Math.random()*966),likes=Math.floor(views*(.04+Math.random()*.16)),subs=Math.max(1,Math.floor(likes*(.08+Math.random()*.2)));
+ finishPublish({title,description,thumbImage,views,likes,subs});
+};
 let ytShovelBusy=false;$("ytDestroyShovel").onclick=()=>{if(ytShovelBusy)return;ytShovelBusy=true;const el=$("ytShovel");el.textContent="🪏";el.style.transition="transform .65s ease-in, opacity .65s ease-in";el.style.transform="rotate(110deg) scale(1.7)";el.style.opacity="0";$("ytShovelMessage").textContent="¡CRAAASH! ¡Has destruido la pala!";setTimeout(()=>{el.textContent="💥 🪵 🪏";el.style.transition="none";el.style.transform="scale(.7) rotate(-20deg)";el.style.opacity="1";setTimeout(()=>{el.textContent="🪏";el.style.transition="transform .25s";el.style.transform="none";ytShovelBusy=false;},1100);},700);};
 ytRender();
 
