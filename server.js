@@ -314,7 +314,7 @@ function escribilloViewFor(room,viewerId) {
  const isDrawer=e.drawerId===viewerId;
  const now=Date.now();
  const revealed=(e.hints||[]).filter(h=>h.at<=now).map(h=>h.index);
- const words=(e.word||"").trim().split(/\s+/).filter(Boolean);let letterIndex=0;const mask=words.map(word=>Array.from(word).map(ch=>{const shown=revealed.includes(letterIndex)?ch:"_";letterIndex++;return shown;}).join(" ")).join("  ");
+ let letterIndex=0;let mask="";for(const ch of Array.from(e.word||"")){if(/\s/.test(ch)){mask+="  ";continue;}if(mask && !mask.endsWith("  "))mask+=" ";mask+=revealed.includes(letterIndex)?ch:"_";letterIndex++;}
  return {phase:e.phase,round:e.round,totalRounds:e.totalRounds,drawerId:e.drawerId,drawerName:drawer?.name||"Jugador",isDrawer,options:isDrawer?e.options:[],word:isDrawer?e.word:"",mask,maskCount:(e.word||"").replace(/\s/g,"").length,deadline:e.deadline,drawSeconds:e.drawSeconds,clueCount:e.clueCount,drawing:e.drawing||"",attempts:(e.attempts||[]).filter(a=>!a.correct).map(a=>({name:room.players.find(p=>p.id===a.playerId)?.name||"Jugador",guess:a.guess,correct:false})),guessed:(e.guessed||[]).map(x=>({id:x.playerId,name:room.players.find(p=>p.id===x.playerId)?.name||"Jugador",time:x.time})),myGuessed:(e.guessed||[]).some(x=>x.playerId===viewerId),scores:e.scores||{},votes:e.votes||{},myVote:e.votes?.[viewerId]??null,hasMyVote:Object.prototype.hasOwnProperty.call(e.votes||{},viewerId),ranking:room.players.map(p=>({id:p.id,name:p.name,score:e.scores?.[p.id]||0})).sort((a,b)=>b.score-a.score)};
 }
 
