@@ -161,7 +161,7 @@ function getProfile(id) {
             coins:0,
             inventory:[],
             avatar:null,
-            equipped:{sound:null,frame:null,sticker:null},
+            equipped:{sound:null,frame:null,sticker:null,pet:null},
             totalWins:0,
             totalGames:0,
             totalGuesses:0,
@@ -179,7 +179,9 @@ function getProfile(id) {
     p.inventory = Array.isArray(p.inventory)?p.inventory:[];
     p.avatar = typeof p.avatar === "string" && p.avatar.length <= 3e6 ? p.avatar : null;
     p.achievements = Array.isArray(p.achievements)?p.achievements:[];
-    p.equipped = p.equipped || {sound:null,frame:null,sticker:null};
+    p.equipped = p.equipped || {sound:null,frame:null,sticker:null,pet:null};
+    if(!Object.prototype.hasOwnProperty.call(p.equipped,"pet"))p.equipped.pet=null;
+    p.petName=String(p.petName||"").slice(0,20);
     p.totalWins = Number(p.totalWins)||0;
     p.totalGames = Number(p.totalGames)||0;
     p.totalGuesses = Number(p.totalGuesses)||0;
@@ -204,7 +206,7 @@ function profilePayload(p) {
         coins:p.coins,
         inventory:p.inventory,
         avatar:p.avatar||null,
-        equipped:p.equipped,
+        equipped:p.equipped, petName:p.petName||"",
         totalWins:p.totalWins,
         totalGames:p.totalGames,
         totalGuesses:p.totalGuesses,
@@ -468,6 +470,10 @@ function nextGarticStep(room) {
     sendStates(room);
 }
 
+function memeViewFor(room,viewerId){const g=room.meme;const current=g.items?.[g.currentIndex]||null;return {phase:g.phase,round:g.round,totalRounds:g.totalRounds,deadline:g.deadline,config:g.config,submitted:Object.keys(g.submissions||{}).length,playerCount:room.players.length,mySubmitted:!!g.submissions?.[viewerId],currentItem:current?{id:current.id,playerName:current.playerName,image:current.image,caption:current.caption,votes:Object.keys(g.votes||{}).length,myVote:g.votes?.[viewerId]||null}:null,ranking:room.players.map(p=>({id:p.id,name:p.name,score:g.scores?.[p.id]||0})).sort((a,b)=>b.score-a.score)};}
+function beginMemeReveal(room){const g=room.meme;if(!g||g.phase!="cook")return;for(const p of room.players){if(!g.submissions[p.id])g.submissions[p.id]={id:p.id,playerName:p.name,image:"",caption:"(Sin frase)"};}g.items=shuffle(Object.values(g.submissions));g.currentIndex=0;g.votes={};g.phase="vote";g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage="¡Empieza la votación de memes!";sendStates(room);}
+function advanceMeme(room){const g=room.meme;if(!g||g.phase!=="vote")return;const item=g.items[g.currentIndex];if(item){for(const [voter,vote] of Object.entries(g.votes||{})){if(voter===item.id)continue;const delta=vote==="god"?10:vote==="trash"?-5:0;g.scores[voter]=(g.scores[voter]||0);g.scores[item.id]=(g.scores[item.id]||0)+delta;}}g.currentIndex++;g.votes={};if(g.currentIndex>=g.items.length){if(g.round>=g.totalRounds){g.phase="podium";g.deadline=null;room.started=false;room.finished=true;room.lastMessage="🏆 ¡Podio final de Make It Meme!";}else{g.round++;g.phase="cook";g.submissions={};g.items=[];g.currentIndex=0;g.deadline=Date.now()+g.config.cookSeconds*1000;room.lastMessage=`Ronda ${g.round}/${g.totalRounds}: ¡a cocinar memes!`;}}else{g.deadline=Date.now()+g.config.voteSeconds*1000;room.lastMessage=`Votad el meme ${g.currentIndex+1}/${g.items.length}.`;}sendStates(room);}
+
 function sendStates(room) {
     for(const viewer of room.players) {
         const visiblePlayers=room.players.map(player=>{
@@ -499,6 +505,8 @@ function sendStates(room) {
                 garticWriteSeconds:room.garticWriteSeconds||120,
                 garticDrawSeconds:room.garticDrawSeconds||60,
                 gartic:room.gartic?garticViewFor(room,viewer.id):null,
+                meme:room.meme?memeViewFor(room,viewer.id):null,
+                memeConfig:room.memeConfig||{cookSeconds:90,voteSeconds:20,totalRounds:3,mediaMode:"both"},
                 escribillo:room.escribillo?escribilloViewFor(room,viewer.id):null,
                 stop:room.stop?stopViewFor(room,viewer.id):null,
                 impostor:room.impostor?impostorPublicState(room.impostor,viewer.id):null,
@@ -814,7 +822,7 @@ io.on("connection",socket=>{
         if(!item||!profile.inventory.includes(itemId))
             return cb({ok:false,error:"No tienes este objeto."});
 
-        const slot={sounds:"sound",frames:"frame",stickers:"sticker"}[item.category];
+        const slot={sounds:"sound",frames:"frame",stickers:"sticker",pets:"pet"}[item.category];
 
         if(!slot)return cb({ok:false,error:"Categoría no válida."});
 
@@ -913,7 +921,7 @@ io.on("connection",socket=>{
 
         const room={
             code,
-            mode:["gartic","escribillo","stop","impostor","slither"].includes(mode)?mode:"who",
+            mode:["meme","gartic","escribillo","stop","impostor","slither"].includes(mode)?mode:"who",
             stopConfig:{categories:["Nombre","Animal","País o ciudad","Comida","Objeto","Profesión","Marca","Personaje","Película o serie"],seconds:90,totalRounds:3},
             stop:null,
             impostorConfig:{impostors:1,talkSeconds:90,voteSeconds:30,hint:false,category:"Todas"},
@@ -924,6 +932,8 @@ io.on("connection",socket=>{
             garticMode:"normal",
             garticWriteSeconds:120,garticDrawSeconds:60,
             gartic:null,
+            meme:null,
+            memeConfig:{cookSeconds:90,voteSeconds:20,totalRounds:3,mediaMode:"both"},
             hostId:socket.id,
             players:[{
                 id:socket.id,
@@ -963,7 +973,7 @@ io.on("connection",socket=>{
         socket.leave(room.code);delete socket.data.room;
         if(!room.players.length){rooms.delete(room.code);reply({ok:true});return;}
         if(room.hostId===socket.id)room.hostId=room.players[0].id;
-        if(room.started){room.started=false;room.finished=false;room.deadline=null;room.gartic=null;room.stop=null;room.assignments={};room.guessed=[];room.roundDone=[];room.rankings=[];room.rewards={};room.lastMessage="Un jugador ha salido de la sala. Preparad una nueva partida.";}
+        if(room.started){room.started=false;room.finished=false;room.deadline=null;room.gartic=null;room.meme=null;room.stop=null;room.assignments={};room.guessed=[];room.roundDone=[];room.rankings=[];room.rewards={};room.lastMessage="Un jugador ha salido de la sala. Preparad una nueva partida.";}
         sendStates(room);reply({ok:true});
     });
 
@@ -1069,6 +1079,7 @@ io.on("connection",socket=>{
         room.started=false;
         room.finished=false;
         room.gartic=null;
+        room.meme=null;
         room.stop=null;
         room.impostor=null;
         room.slither=null;
@@ -1151,6 +1162,12 @@ io.on("connection",socket=>{
     socket.on("escribillo:guess",({guess}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="draw"||e.drawerId===socket.id)return reply({ok:false,error:"No puedes adivinar ahora."});if(e.guessed.some(x=>x.playerId===socket.id))return reply({ok:false,error:"Ya has acertado."});const clean=String(guess||"").trim().slice(0,80);if(!clean)return reply({ok:false,error:"Escribe un intento."});const correct=clean.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"")===e.word.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");e.attempts=e.attempts||[];e.attempts.push({playerId:socket.id,guess:clean,correct,time:Date.now()});if(!correct){sendStates(room);return reply({ok:false,error:"No es correcto. ¡Sigue intentando!"});}const elapsed=Math.max(0,e.drawSeconds*1000-(e.deadline-Date.now()));const points=Math.max(10,100-Math.floor(elapsed/1000)*2);e.guessed.push({playerId:socket.id,time:elapsed});e.scores[socket.id]=(e.scores[socket.id]||0)+points;if(!e.bonusAwarded){e.scores[e.drawerId]=(e.scores[e.drawerId]||0)+25;e.bonusAwarded=true;}if(e.guessed.length>=room.players.length-1){e.phase="vote";e.deadline=Date.now()+15000;}sendStates(room);reply({ok:true,points});});
     socket.on("escribillo:vote",({vote}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const e=room?.escribillo;if(!e||e.phase!=="vote"||e.drawerId===socket.id)return reply({ok:false,error:"No puedes votar ahora."});if(e.votes[socket.id])return reply({ok:false,error:"Ya has votado."});const v=Number(vote);if(![-1,1].includes(v))return reply({ok:false,error:"Voto no válido."});e.votes[socket.id]=v;e.scores[e.drawerId]=(e.scores[e.drawerId]||0)+v*5;if(Object.keys(e.votes).length>=room.players.length-1)advanceEscribillo(room);sendStates(room);reply({ok:true});});
 
+    socket.on("meme:config",({cookSeconds,voteSeconds,totalRounds,mediaMode}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="meme"||room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede configurar Make It Meme."});if(room.started)return reply({ok:false,error:"La partida ya ha empezado."});if(!["both","image","draw"].includes(mediaMode))return reply({ok:false,error:"Modo de contenido no válido."});room.memeConfig={cookSeconds:Math.max(20,Math.min(300,Number(cookSeconds)||90)),voteSeconds:Math.max(10,Math.min(90,Number(voteSeconds)||20)),totalRounds:Math.max(1,Math.min(10,Number(totalRounds)||3)),mediaMode};sendStates(room);reply({ok:true});});
+    socket.on("meme:submit",({image,caption}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.meme;if(!room?.started||room.mode!=="meme"||!g||g.phase!=="cook")return reply({ok:false,error:"Ahora no se pueden enviar memes."});if(g.submissions[socket.id])return reply({ok:false,error:"Ya has enviado tu meme."});const text=String(caption||"").trim().slice(0,180);const img=typeof image==="string"?image:"";if(!text)return reply({ok:false,error:"Escribe una frase para el meme."});if(g.config.mediaMode!=="draw"&&(!img||img.length>2500000))return reply({ok:false,error:"Añade una imagen o un dibujo válido."});if(g.config.mediaMode==="draw"&&!img)return reply({ok:false,error:"Dibuja tu meme antes de enviarlo."});g.submissions[socket.id]={id:socket.id,playerName:room.players.find(p=>p.id===socket.id)?.name||"Jugador",image:img,caption:text};if(Object.keys(g.submissions).length>=room.players.length)beginMemeReveal(room);else sendStates(room);reply({ok:true});});
+    socket.on("meme:vote",({vote}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.meme;const item=g?.items?.[g.currentIndex];if(!room?.started||room.mode!=="meme"||!g||g.phase!=="vote"||!item)return reply({ok:false,error:"No hay meme para votar."});if(item.id===socket.id)return reply({ok:false,error:"No puedes votar tu propio meme."});if(g.votes[socket.id])return reply({ok:false,error:"Ya has votado este meme."});if(!["god","meh","trash"].includes(vote))return reply({ok:false,error:"Voto no válido."});g.votes[socket.id]=vote;if(Object.keys(g.votes).length>=room.players.length-1)advanceMeme(room);else sendStates(room);reply({ok:true});});
+    socket.on("pet:name",({name}={},cb)=>{const profile=getProfile(socket.data.profileId);const reply=typeof cb==="function"?cb:()=>{};if(!profile)return reply({ok:false,error:"Perfil no disponible."});if(!profile.equipped?.pet)return reply({ok:false,error:"Equipa una mascota primero."});const clean=String(name||"").trim().slice(0,20);if(!clean)return reply({ok:false,error:"Escribe un nombre."});profile.petName=clean;saveDatabase();reply({ok:true,profile:profilePayload(profile)});});
+    socket.on("pizza:reward",({orderId}={},cb)=>{const profile=getProfile(socket.data.profileId);const reply=typeof cb==="function"?cb:()=>{};if(!profile)return reply({ok:false,error:"Perfil no disponible."});socket.data.pizzaClaims=socket.data.pizzaClaims||{};const now=Date.now();if(now-(socket.data.lastPizzaReward||0)<2500)return reply({ok:false,error:"Espera un momento antes de entregar otra pizza."});if(!orderId||socket.data.pizzaClaims[orderId])return reply({ok:false,error:"Esta pizza ya se ha entregado."});socket.data.pizzaClaims[orderId]=true;socket.data.lastPizzaReward=now;const reward=12+Math.floor(Math.random()*9);profile.coins+=reward;saveDatabase();reply({ok:true,reward,profile:profilePayload(profile)});});
+
     socket.on("impostor:config",({impostors,talkSeconds,voteSeconds,hint,category}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};if(!room||room.mode!=="impostor"||room.hostId!==socket.id)return reply({ok:false,error:"Solo el anfitrión puede configurar Impostor."});if(room.started)return reply({ok:false,error:"La partida ya ha empezado."});const n=Math.max(1,Math.min(3,Number(impostors)||1));if(n>=room.players.length)return reply({ok:false,error:"Tiene que quedar al menos un civil."});const cat=String(category||"Todas");if(cat!=="Todas"&&!IMPOSTOR_CATEGORIES[cat])return reply({ok:false,error:"Categoría no válida."});room.impostorConfig={impostors:n,talkSeconds:Math.max(20,Math.min(300,Number(talkSeconds)||90)),voteSeconds:Math.max(10,Math.min(120,Number(voteSeconds)||30)),hint:!!hint,category:cat};sendStates(room);reply({ok:true});});
 
     socket.on("slither:move",({dx,dy}= {},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.slither;const me=g?.snakes?.[socket.id];if(!room?.started||room.mode!=="slither"||!me?.alive)return reply({ok:false});dx=Math.max(-1,Math.min(1,Number(dx)||0));dy=Math.max(-1,Math.min(1,Number(dy)||0));if(dx&&dy)return reply({ok:false});if(!dx&&!dy)return reply({ok:true});if(dx===-me.dir.x&&dy===-me.dir.y)return reply({ok:false});me.dir={x:dx,y:dy};reply({ok:true});});
@@ -1203,6 +1220,11 @@ io.on("connection",socket=>{
             const cfg=room.escribilloConfig||{};if((cfg.words||[]).length<5)return cb({ok:false,error:"El anfitrión debe configurar al menos 5 palabras."});
             room.started=true;room.finished=false;room.round=1;room.escribillo={phase:"choose",round:1,totalRounds:cfg.totalRounds||3,drawSeconds:cfg.drawSeconds||75,clueCount:cfg.clueCount||3,words:cfg.words,drawerIndex:0,drawerId:room.players[0].id,options:shuffle([...cfg.words]).slice(0,5),word:"",drawing:"",guessed:[],attempts:[],votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),hints:[],deadline:null};
             room.lastMessage="¡Escribillo empieza! El primer dibujante debe elegir una palabra.";cb({ok:true});sendStates(room);return;
+        }
+
+        if(room.mode==="meme"){
+            const cfg=room.memeConfig||{cookSeconds:90,voteSeconds:20,totalRounds:3,mediaMode:"both"};
+            room.started=true;room.finished=false;room.round=1;room.meme={phase:"cook",round:1,totalRounds:Math.max(1,Math.min(10,Number(cfg.totalRounds)||3)),config:{cookSeconds:Math.max(20,Math.min(300,Number(cfg.cookSeconds)||90)),voteSeconds:Math.max(10,Math.min(90,Number(cfg.voteSeconds)||20)),mediaMode:["both","image","draw"].includes(cfg.mediaMode)?cfg.mediaMode:"both"},submissions:{},items:[],currentIndex:0,votes:{},scores:Object.fromEntries(room.players.map(p=>[p.id,0])),deadline:Date.now()+Math.max(20,Math.min(300,Number(cfg.cookSeconds)||90))*1000};room.lastMessage="¡Make It Meme! Cread vuestro meme antes de que termine el tiempo.";cb({ok:true});sendStates(room);return;
         }
 
         if(room.mode==="gartic"){
@@ -1432,6 +1454,7 @@ setInterval(()=>{
         else if(room.started&&room.mode==="stop"&&room.stop?.phase==="write"&&room.stop.deadline&&Date.now()>=room.stop.deadline){beginStopReview(room,"el tiempo");}
         else if(room.started&&room.mode==="stop"&&room.stop?.phase==="review"&&room.stop.reviewIndex<(room.stop.reviewItems||[]).length){const g=room.stop;if(Date.now()-(g.reviewStartedAt||0)>20000){advanceStopReview(room);} }
         else if(room.started&&room.mode==="escribillo"&&room.escribillo?.deadline&&Date.now()>=room.escribillo.deadline){const e=room.escribillo;if(e.phase==="draw"){e.phase="vote";e.deadline=Date.now()+15000;room.lastMessage=`¡Tiempo! La palabra era ${e.word}. Votad el dibujo.`;}else if(e.phase==="vote"){advanceEscribillo(room);}sendStates(room);
+        } else if(room.started&&room.mode==="meme"&&room.meme?.deadline&&Date.now()>=room.meme.deadline){if(room.meme.phase==="cook")beginMemeReveal(room);else if(room.meme.phase==="vote")advanceMeme(room);
         } else if(room.started&&room.mode==="gartic"&&room.gartic?.deadline&&Date.now()>=room.gartic.deadline+1500){
             const g=room.gartic;
             if(g.phase==="prompts"){
