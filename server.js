@@ -14,12 +14,15 @@ const PORT = process.env.PORT || 3000;
 const TURN_SECONDS = 60;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "gastersitos.json");
+if (!process.env.DATA_DIR) {
+    console.warn("DATA_DIR is not set. For persistence across deployments, mount a persistent volume and set DATA_DIR to its mount path.");
+}
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const rooms = new Map();
 // Flush de seguridad: útil en discos persistentes; en hosting efímero configura DATA_DIR a un volumen persistente.
-setInterval(()=>{ try { saveDatabase(); } catch(error) { console.error("Periodic database flush:",error); } },15000).unref?.();
+setInterval(()=>{ try { saveDatabase(); } catch(error) { console.error("Periodic database flush:",error); } },60000).unref?.();
 process.on("SIGINT",()=>{saveDatabase();process.exit(0);});
 process.on("SIGTERM",()=>{saveDatabase();process.exit(0);});
 
@@ -177,14 +180,35 @@ if (fs.existsSync(DATA_FILE)) {
         const backup=DATA_FILE+".bak";
         if(fs.existsSync(backup)){try{const recovered=JSON.parse(fs.readFileSync(backup,"utf8"));if(recovered&&recovered.profiles){database=recovered;if(!database.accounts)database.accounts={};console.warn("Database recovered from backup.");}}catch(backupError){console.error("Backup recovery failed:",backupError);throw error;}}else throw error;
     }
+} else if (fs.existsSync(DATA_FILE + ".bak")) {
+    try {
+        const recovered = JSON.parse(fs.readFileSync(DATA_FILE + ".bak", "utf8"));
+        if (recovered && recovered.profiles) {
+            database = recovered;
+            if (!database.accounts) database.accounts = {};
+            console.warn("Database restored from backup because the primary file was missing.");
+        }
+    } catch (error) {
+        console.error("Could not restore database backup:", error);
+        throw error;
+    }
 }
 
 function saveDatabase() {
     try {
         fs.mkdirSync(DATA_DIR,{recursive:true});
         const temp = DATA_FILE + ".tmp";
-        fs.writeFileSync(temp,JSON.stringify(database,null,2),"utf8");
-        fs.renameSync(temp,DATA_FILE);
+        const backup = DATA_FILE + ".bak";
+        const serialized = JSON.stringify(database);
+        if (fs.existsSync(DATA_FILE)) {
+            const backupTemp = backup + ".tmp";
+            fs.copyFileSync(DATA_FILE, backupTemp);
+            fs.renameSync(backupTemp, backup);
+        }
+        fs.writeFileSync(temp, serialized, "utf8");
+        const fd = fs.openSync(temp, "r");
+        try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        fs.renameSync(temp, DATA_FILE);
         return true;
     } catch (error) {
         console.error("Save error:",error);
@@ -404,6 +428,7 @@ function garticViewFor(room,viewerId) {
  return {phase:g.phase,mode:g.mode,sessionId:g.sessionId||0,stage,totalStages:room.players.length,
  currentPhrase:g.phase==="draw"?(stage===1?(target?.text||""):(source?.text||"")):"",
  currentDrawing:g.phase==="describe"?(source?.image||""):"",
+ currentText:g.mode==="fanfict"&&g.phase==="describe"?(stage===1?(target?.text||""):(source?.text||"")):"",
  mySubmitted:!!g.submissions?.[viewerId],submittedCount:Object.keys(g.submissions||{}).length,
  playerCount:room.players.length,iceIndex:g.iceIndex||0,prompts:g.prompts||[],
  album,albumList,selectedAlbumId:selectedId,revealCount:g.revealCounts?.[selectedId]||0,deadline:g.deadline||null,lastMessage:g.lastMessage||""};
@@ -755,7 +780,47 @@ io.on("connection",socket=>{
     socket.on("uno:catch",({targetId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.uno;if(!room?.started||!g||!g.hands[targetId]||g.hands[targetId].length!==1||g.calledUno[targetId])return reply({ok:false,error:"Ese jugador ya cantó UNO o no tiene una sola carta."});unoDrawCards(g,targetId,2);g.calledUno[targetId]=true;room.lastMessage=`¡${room.players.find(p=>p.id===targetId)?.name||"Jugador"} olvidó cantar UNO y roba 2 cartas!`;sendStates(room);reply({ok:true});});
 
     socket.on("chess:move",({from,to}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const room=rooms.get(socket.data.room),g=room?.chess;if(!room?.started||room.mode!=="chess"||!g)return reply({ok:false,error:"No hay partida de ajedrez activa."});if(g.turnId!==socket.id)return reply({ok:false,error:"No es tu turno."});from=Number(from);to=Number(to);if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>63||to<0||to>63||from===to)return reply({ok:false,error:"Movimiento inválido."});const fr=Math.floor(from/8),fc=from%8,tr=Math.floor(to/8),tc=to%8,piece=g.board[fr][fc],target=g.board[tr][tc];if(!piece||piece[0]!==g.color||target?.[0]===g.color)return reply({ok:false,error:"Selecciona una pieza tuya y una casilla rival o vacía."});const dr=tr-fr,dc=tc-fc,ar=Math.abs(dr),ac=Math.abs(dc),type=piece[1];let valid=false,path=true;if(type==="p"){const dir=g.color==="w"?-1:1,start=g.color==="w"?6:1;if(dc===0&&!target&&dr===dir)valid=true;if(dc===0&&!target&&fr===start&&dr===2*dir&&!g.board[fr+dir][fc])valid=true;if(ac===1&&dr===dir&&target)valid=true;}else if(type==="n")valid=(ar===2&&ac===1)||(ar===1&&ac===2);else if(type==="k")valid=Math.max(ar,ac)===1;else if(type==="r"&&(dr===0||dc===0))valid=true;else if(type==="b"&&ar===ac)valid=true;else if(type==="q"&&(dr===0||dc===0||ar===ac))valid=true;if(["r","b","q"].includes(type)&&valid){const sr=Math.sign(dr),sc=Math.sign(dc);let rr=fr+sr,cc=fc+sc;while(rr!==tr||cc!==tc){if(g.board[rr][cc]){path=false;break;}rr+=sr;cc+=sc;}}if(!valid||!path)return reply({ok:false,error:"Movimiento no válido para esa pieza."});g.board[tr][tc]=piece;g.board[fr][fc]=null;if(type==="p"&&(tr===0||tr===7))g.board[tr][tc]=g.color+"q";g.moves++;g.turn=1-g.turn;g.color=g.color==="w"?"b":"w";g.turnId=room.players[g.turn].id;g.status=`Turno de ${g.color==="w"?"blancas":"negras"}.`;if(!g.board.flat().some(x=>x===g.color+"k")){g.finished=true;room.finished=true;room.started=false;g.status=`¡${g.color==="w"?"Negras":"Blancas"} ganan!`;room.lastMessage=g.status;}else room.lastMessage=`Movimiento realizado. ${g.status}`;sendStates(room);reply({ok:true});});
-    socket.on("fighters:input",({action,character}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const room=rooms.get(socket.data.room),g=room?.fighters;if(!room?.started||room.mode!=="clinty_fighters"||!g)return reply({ok:false,error:"No hay combate activo."});const p=g.players.find(x=>x.id===socket.id);if(!p)return reply({ok:false,error:"Jugador no encontrado."});const now=Date.now();p.character=["clinty","peter","sans","jotaro","peashooter"].includes(character)?character:p.character;if(action==="left"){p.x=Math.max(35,p.x-13);p.face=-1;}else if(action==="right"){p.x=Math.min(865,p.x+13);p.face=1;}else if(action==="jump"){if(!p.jumpUntil||now>p.jumpUntil){p.y=285;p.jumpUntil=now+450;setTimeout(()=>{const live=rooms.get(room.code)?.fighters?.players.find(x=>x.id===socket.id);if(live)live.y=365;const rr=rooms.get(room.code);if(rr)sendStates(rr);},450);}}else if(action==="shield"){p.shield=true;setTimeout(()=>{const live=rooms.get(room.code)?.fighters?.players.find(x=>x.id===socket.id);if(live)live.shield=false;},500);}else if(action==="special"&&now-(p.lastSpecial||0)>5000){p.lastSpecial=now;if(p.character==="jotaro")p.star=true;g.players.filter(x=>x.id!==socket.id&&Math.abs(x.x-p.x)<145).forEach(x=>{if(!x.shield)x.hp=Math.max(0,x.hp-22);});}else if(action==="attack"&&now-(p.lastAttack||0)>450){p.lastAttack=now;g.players.filter(x=>x.id!==socket.id&&Math.abs(x.x-p.x)<85).forEach(x=>{if(!x.shield)x.hp=Math.max(0,x.hp-9);});}const alive=g.players.filter(x=>x.hp>0);if(alive.length<=1){g.status=`¡${alive[0]?.name||"Nadie"} gana el combate!`;room.finished=true;room.started=false;}sendStates(room);reply({ok:true});});
+    socket.on("fighters:input",({action,character}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room),g=room?.fighters;
+        if(!room?.started||room.mode!=="clinty_fighters"||!g)return reply({ok:false,error:"No hay combate activo."});
+        const p=g.players.find(x=>x.id===socket.id);
+        if(!p)return reply({ok:false,error:"Jugador no encontrado."});
+        const now=Date.now(),allowed=["clinty","peter","sans","jotaro","peashooter","stick"];
+        if(action==="select"){
+            if(allowed.includes(character))p.character=character;
+        }else if(p.character!=="stick"){
+            if(action==="left"){p.x=Math.max(35,p.x-13);p.face=-1;}
+            else if(action==="right"){p.x=Math.min(865,p.x+13);p.face=1;}
+            else if(action==="jump"){
+                if(!p.jumpUntil||now>p.jumpUntil){p.y=285;p.jumpUntil=now+450;setTimeout(()=>{const live=rooms.get(room.code)?.fighters?.players.find(x=>x.id===socket.id);if(live&&live.character!=="stick")live.y=365;const rr=rooms.get(room.code);if(rr)sendStates(rr);},450);}
+            }else if(action==="shield"){
+                p.shield=true;setTimeout(()=>{const live=rooms.get(room.code)?.fighters?.players.find(x=>x.id===socket.id);if(live)live.shield=false;},500);
+            }else if(action==="special"&&now-(p.lastSpecial||0)>5000){
+                p.lastSpecial=now;if(p.character==="jotaro")p.star=true;
+                g.players.filter(x=>x.id!==socket.id&&Math.abs(x.x-p.x)<145&&x.character!=="stick").forEach(x=>{if(!x.shield)x.hp=Math.max(0,x.hp-22);});
+            }else if(action==="attack"&&now-(p.lastAttack||0)>450){
+                p.lastAttack=now;
+                g.players.filter(x=>x.id!==socket.id&&Math.abs(x.x-p.x)<85).forEach(x=>{
+                    if(x.character==="stick"){
+                        if(p.y<x.y-35){x.hp=Math.max(0,x.hp-25);}
+                        else if(now-(p.lastStickBounce||0)>700){p.lastStickBounce=now;p.x=p.x<x.x?35:865;p.y=245;}
+                        return;
+                    }
+                    if(!x.shield)x.hp=Math.max(0,x.hp-9);
+                });
+            }
+            const stick=g.players.find(x=>x.character==="stick"&&x.id!==p.id&&x.hp>0);
+            if(stick&&Math.abs(stick.x-p.x)<34&&Math.abs(stick.y-p.y)<75&&now-(p.lastStickBounce||0)>700){
+                p.lastStickBounce=now;p.x=p.x<stick.x?35:865;p.y=245;
+            }
+        }
+        const alive=g.players.filter(x=>x.hp>0);
+        if(alive.length<=1){g.status=`¡${alive[0]?.name||"Nadie"} gana el combate!`;room.finished=true;room.started=false;}
+        if(now-(g.lastBroadcast||0)>70){g.lastBroadcast=now;sendStates(room);}
+        else if(!g.broadcastTimer){g.broadcastTimer=setTimeout(()=>{g.broadcastTimer=null;const live=rooms.get(room.code);if(live?.fighters){live.fighters.lastBroadcast=Date.now();sendStates(live);}},75);}
+        reply({ok:true});
+    });
 
     socket.on("account:register",({username,password,guestProfileId}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const name=String(username||"").trim();const key=name.toLocaleLowerCase("es");const pass=String(password||"");if(!/^[a-zA-Z0-9_]{3,20}$/.test(name))return reply({ok:false,error:"El usuario debe tener entre 3 y 20 caracteres: letras, números o _."});if(pass.length<8||pass.length>128)return reply({ok:false,error:"La contraseña debe tener entre 8 y 128 caracteres."});if(database.accounts[key])return reply({ok:false,error:"Ese usuario ya existe."});const profileId=typeof guestProfileId==="string"&&getProfile(guestProfileId)?guestProfileId:require("crypto").randomUUID();const salt=require("crypto").randomBytes(16).toString("hex");const hash=require("crypto").scryptSync(pass,salt,64).toString("hex");database.accounts[key]={username:name,profileId,salt,hash,createdAt:Date.now()};const profile=getProfile(profileId);profile.publicName=name;socket.data.profileId=profileId;saveDatabase();reply({ok:true,profileId,username:name,profile:profilePayload(profile)});});
     socket.on("account:login",({username,password}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const key=String(username||"").normalize("NFKC").trim().toLocaleLowerCase("es");const account=database.accounts?.[key]||Object.values(database.accounts||{}).find(a=>String(a.username||"").normalize("NFKC").trim().toLocaleLowerCase("es")===key);if(!account)return reply({ok:false,error:"No se encuentra esa cuenta en los datos guardados de este servidor. Comprueba que estás usando el mismo servidor y que su almacenamiento persistente no se ha reiniciado."});const crypto=require("crypto");if(!account.salt||!account.hash)return reply({ok:false,error:"La cuenta tiene un formato antiguo o incompleto. El administrador debe restaurar la base de datos anterior."});const actual=crypto.scryptSync(String(password||""),account.salt,64);const expected=Buffer.from(account.hash,"hex");if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return reply({ok:false,error:"Usuario o contraseña incorrectos. Comprueba mayúsculas, espacios y teclado."});const profile=getProfile(account.profileId);if(!profile)return reply({ok:false,error:"No se pudo cargar el progreso de la cuenta."});socket.data.profileId=account.profileId;reply({ok:true,profileId:account.profileId,username:account.username,profile:profilePayload(profile)});});
@@ -1322,8 +1387,8 @@ io.on("connection",socket=>{
         if(!room||room.mode!=="gartic")return cb({ok:false,error:"Esta sala no es de Gartic Phone."});
         if(room.hostId!==socket.id)return cb({ok:false,error:"Solo el anfitrión puede elegir el modo."});
         if(room.started||room.finished)return cb({ok:false,error:"No puedes cambiar el modo durante una partida."});
-        room.garticMode=["ice","masterpiece"].includes(mode)?mode:"normal";
-        room.lastMessage=room.garticMode==="ice"?"Modo Rompehielos seleccionado.":room.garticMode==="masterpiece"?"Modo Obra Maestra seleccionado.":"Modo Normal seleccionado.";
+        room.garticMode=["ice","masterpiece","fanfict"].includes(mode)?mode:"normal";
+        room.lastMessage=room.garticMode==="ice"?"Modo Rompehielos seleccionado.":room.garticMode==="masterpiece"?"Modo Obra Maestra seleccionado.":room.garticMode==="fanfict"?"📖 Modo Fanfict seleccionado: solo escritura.":"Modo Normal seleccionado.";
         sendStates(room);cb({ok:true});
     });
 
@@ -1564,7 +1629,7 @@ io.on("connection",socket=>{
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
 
         if(room.mode==="chess"){if(room.players.length!==2)return cb({ok:false,error:"El ajedrez necesita exactamente 2 jugadores."});room.chess={board:[["br","bn","bb","bq","bk","bb","bn","br"],["bp","bp","bp","bp","bp","bp","bp","bp"],[null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null],["wp","wp","wp","wp","wp","wp","wp","wp"],["wr","wn","wb","wq","wk","wb","wn","wr"]],turn:0,turnId:room.players[0].id,color:"w",finished:false,status:"Turno de blancas.",moves:0};room.started=true;room.finished=false;room.lastMessage="♟️ ¡Comienza la partida de ajedrez!";cb({ok:true});sendStates(room);return;}
-        if(room.mode==="clinty_fighters"){const allowed=["clinty","peter","sans","jotaro","peashooter"];room.fighters={players:room.players.map((p,i)=>({id:p.id,name:p.name,character:allowed[i%allowed.length],x:220+i*440,y:365,hp:100,face:i? -1:1,star:false,shield:false})),status:"¡Luchad! Mueveos, saltad y atacad."};room.started=true;room.finished=false;room.lastMessage="🥊 ¡Clinty Fighters comienza!";cb({ok:true});sendStates(room);return;}
+        if(room.mode==="clinty_fighters"){const allowed=["clinty","peter","sans","jotaro","peashooter","stick"];room.fighters={players:room.players.map((p,i)=>({id:p.id,name:p.name,character:allowed[i%allowed.length],x:220+i*440,y:365,hp:100,face:i? -1:1,star:false,shield:false})),status:"¡Luchad! Mueveos, saltad y atacad."};room.started=true;room.finished=false;room.lastMessage="🥊 ¡Clinty Fighters comienza!";cb({ok:true});sendStates(room);return;}
         if(room.mode==="uno"){const ids=shuffle(room.players.map(p=>p.id));const deck=makeUnoDeck();const hands=Object.fromEntries(ids.map(id=>[id,[]]));for(let r=0;r<7;r++)for(const id of ids)hands[id].push(deck.pop());let first=deck.pop();while(first&&(first.color==="wild"||["skip","reverse","draw2"].includes(first.value))){deck.unshift(first);first=deck.pop();}room.uno={phase:"play",players:ids,hands,deck,discard:[first],color:first.color,direction:1,turnIndex:0,calledUno:{},winner:null};room.started=true;room.finished=false;room.lastMessage="🃏 ¡UNO empieza! Juega una carta del mismo color o número.";cb({ok:true});sendStates(room);return;}
         if(room.mode==="clinty_party"){const cfg=room.clintyPartyConfig||{diceCount:1,mode:"board",minigamesCount:5};const order=shuffle(room.players.map(p=>p.id));const mode=cfg.mode==="minigames"?"minigames":cfg.mode==="friendship"?"friendship":"board";room.started=true;room.finished=false;room.winner=null;room.rankings=[];room.clintyParty={mode,config:{diceCount:Math.max(1,Math.min(3,Number(cfg.diceCount)||1)),minigamesCount:Math.max(1,Math.min(15,Number(cfg.minigamesCount)||5)),friendQuestions:Math.max(1,Math.min(15,Number(cfg.friendQuestions)||5)),friendSeconds:Math.max(8,Math.min(45,Number(cfg.friendSeconds)||15))},phase:mode==="minigames"?"vote":mode==="friendship"?"friend_answer":"turn",order,turnIndex:0,turnId:order[0],lastTurnId:null,positions:Object.fromEntries(room.players.map(p=>[p.id,0])),routes:Object.fromEntries(room.players.map(p=>[p.id,null])),totalScores:Object.fromEntries(room.players.map(p=>[p.id,0])),round:1,votes:{},minigame:null,results:[],lastRoll:null,deadline:null,friendship:mode==="friendship"?{questionIndex:0,totalQuestions:Math.max(1,Math.min(15,Number(cfg.friendQuestions)||5))*room.players.length,subjectIndex:0,subjectId:order[0],phase:"subject",scores:{},matrix:{},answers:{},deadline:Date.now()+(Number(cfg.friendSeconds)||15)*1000}:null};room.lastMessage=mode==="board"?`🎲 ¡Clinty Party empieza! ${room.players.find(p=>p.id===order[0])?.name||"El primer jugador"} comienza.`:mode==="friendship"?`💗 ¡Empieza Test de Amistad! ${room.players.find(p=>p.id===order[0])?.name||"Un jugador"} responde primero.`:`🎮 ¡Clinty Party: modo solo minijuegos! Votad el primer reto.`;cb({ok:true});if(mode==="friendship")startFriendQuestion(room);else sendStates(room);return;}
 
@@ -1668,7 +1733,13 @@ io.on("connection",socket=>{
             g.personalAlbums={};for(const prompt of g.prompts)g.personalAlbums[prompt.playerId]=[{phrase:prompt.text,authorName:prompt.playerName,entries:[]}];
             g.stage=1;g.assignments={};g.submissions={};
             room.players.forEach((player,index)=>{const target=room.players[(index+1)%room.players.length];const prompt=g.prompts.find(p=>p.playerId===target.id);if(prompt)g.assignments[player.id]=prompt;});
-            g.phase="draw";g.deadline=Date.now()+g.drawSeconds*1000;g.lastMessage="Ronda 1: dibuja la frase que te ha tocado.";
+            if(g.mode==="fanfict"){
+                g.phase="describe";
+                g.deadline=Date.now()+g.writeSeconds*1000;
+                g.lastMessage="📖 Fanfict: cada jugador continúa por escrito la historia que le ha tocado. ¡No hay dibujos!";
+            }else{
+                g.phase="draw";g.deadline=Date.now()+g.drawSeconds*1000;g.lastMessage="Ronda 1: dibuja la frase que te ha tocado.";
+            }
           }
         }
         reply({ok:true});sendStates(room);return;
@@ -1703,7 +1774,16 @@ io.on("connection",socket=>{
             for(const player of room.players){const action=g.submissions[player.id],target=g.assignments[player.id],chain=g.personalAlbums[target.playerId]?.[0];if(chain&&action)chain.entries.push(action);}
             if(g.stage>=room.players.length){finishGartic(room);}else{
               g.stage++;g.assignments={};g.submissions={};room.players.forEach((player,index)=>{const target=room.players[(index+g.stage)%room.players.length];const prompt=g.prompts.find(p=>p.playerId===target.id);if(prompt)g.assignments[player.id]=prompt;});
-              g.phase=g.stage%2===1?"draw":"describe";g.deadline=Date.now()+(g.phase==="draw"?g.drawSeconds:g.writeSeconds)*1000;g.lastMessage=g.phase==="draw"?`Ronda ${g.stage}: dibuja lo que han descrito.`:`Ronda ${g.stage}: describe el dibujo que te ha tocado.`;sendStates(room);
+              if(g.mode==="fanfict"){
+                g.phase="describe";
+                g.deadline=Date.now()+g.writeSeconds*1000;
+                g.lastMessage=`📖 Fanfict · Capítulo ${g.stage}/${room.players.length}: continúa la historia que te ha tocado.`;
+            }else{
+                g.phase=g.stage%2===1?"draw":"describe";
+                g.deadline=Date.now()+(g.phase==="draw"?g.drawSeconds:g.writeSeconds)*1000;
+                g.lastMessage=g.phase==="draw"?`Ronda ${g.stage}: dibuja lo que han descrito.`:`Ronda ${g.stage}: describe el dibujo que te ha tocado.`;
+            }
+            sendStates(room);
             }
           }
         }else sendStates(room);
