@@ -602,6 +602,7 @@ function sendStates(room) {
                 id:player.id,
                 name:player.name,
                 avatar:player.avatar||null,
+                fighterCharacter:player.fighterCharacter||"clinty",
                 isMe:player.id===viewer.id,
                 character:room.started && player.id!==viewer.id && card
                     ?{name:card.name,image:card.image}:null,
@@ -780,6 +781,20 @@ io.on("connection",socket=>{
     socket.on("uno:catch",({targetId}={},cb)=>{const room=rooms.get(socket.data.room);const reply=typeof cb==="function"?cb:()=>{};const g=room?.uno;if(!room?.started||!g||!g.hands[targetId]||g.hands[targetId].length!==1||g.calledUno[targetId])return reply({ok:false,error:"Ese jugador ya cantó UNO o no tiene una sola carta."});unoDrawCards(g,targetId,2);g.calledUno[targetId]=true;room.lastMessage=`¡${room.players.find(p=>p.id===targetId)?.name||"Jugador"} olvidó cantar UNO y roba 2 cartas!`;sendStates(room);reply({ok:true});});
 
     socket.on("chess:move",({from,to}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const room=rooms.get(socket.data.room),g=room?.chess;if(!room?.started||room.mode!=="chess"||!g)return reply({ok:false,error:"No hay partida de ajedrez activa."});if(g.turnId!==socket.id)return reply({ok:false,error:"No es tu turno."});from=Number(from);to=Number(to);if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>63||to<0||to>63||from===to)return reply({ok:false,error:"Movimiento inválido."});const fr=Math.floor(from/8),fc=from%8,tr=Math.floor(to/8),tc=to%8,piece=g.board[fr][fc],target=g.board[tr][tc];if(!piece||piece[0]!==g.color||target?.[0]===g.color)return reply({ok:false,error:"Selecciona una pieza tuya y una casilla rival o vacía."});const dr=tr-fr,dc=tc-fc,ar=Math.abs(dr),ac=Math.abs(dc),type=piece[1];let valid=false,path=true;if(type==="p"){const dir=g.color==="w"?-1:1,start=g.color==="w"?6:1;if(dc===0&&!target&&dr===dir)valid=true;if(dc===0&&!target&&fr===start&&dr===2*dir&&!g.board[fr+dir][fc])valid=true;if(ac===1&&dr===dir&&target)valid=true;}else if(type==="n")valid=(ar===2&&ac===1)||(ar===1&&ac===2);else if(type==="k")valid=Math.max(ar,ac)===1;else if(type==="r"&&(dr===0||dc===0))valid=true;else if(type==="b"&&ar===ac)valid=true;else if(type==="q"&&(dr===0||dc===0||ar===ac))valid=true;if(["r","b","q"].includes(type)&&valid){const sr=Math.sign(dr),sc=Math.sign(dc);let rr=fr+sr,cc=fc+sc;while(rr!==tr||cc!==tc){if(g.board[rr][cc]){path=false;break;}rr+=sr;cc+=sc;}}if(!valid||!path)return reply({ok:false,error:"Movimiento no válido para esa pieza."});g.board[tr][tc]=piece;g.board[fr][fc]=null;if(type==="p"&&(tr===0||tr===7))g.board[tr][tc]=g.color+"q";g.moves++;g.turn=1-g.turn;g.color=g.color==="w"?"b":"w";g.turnId=room.players[g.turn].id;g.status=`Turno de ${g.color==="w"?"blancas":"negras"}.`;if(!g.board.flat().some(x=>x===g.color+"k")){g.finished=true;room.finished=true;room.started=false;g.status=`¡${g.color==="w"?"Negras":"Blancas"} ganan!`;room.lastMessage=g.status;}else room.lastMessage=`Movimiento realizado. ${g.status}`;sendStates(room);reply({ok:true});});
+    socket.on("fighters:select",({character}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const room=rooms.get(socket.data.room);
+        const allowed=["clinty","peter","sans","jotaro","peashooter","stick"];
+        if(!room||room.mode!=="clinty_fighters")return reply({ok:false,error:"No estás en una sala de Clinty Fighters."});
+        if(room.started||room.finished)return reply({ok:false,error:"El personaje solo se puede elegir antes de la batalla."});
+        if(!allowed.includes(character))return reply({ok:false,error:"Personaje no válido."});
+        const player=room.players.find(p=>p.id===socket.id);
+        if(!player)return reply({ok:false,error:"Jugador no encontrado."});
+        player.fighterCharacter=character;
+        sendStates(room);
+        reply({ok:true});
+    });
+
     socket.on("fighters:input",({action,character}={},cb)=>{
         const reply=typeof cb==="function"?cb:()=>{};
         const room=rooms.get(socket.data.room),g=room?.fighters;
@@ -1236,7 +1251,8 @@ io.on("connection",socket=>{
                 id:socket.id,
                 profileId:socket.data.profileId,
                 name:String(name||"Jugador").slice(0,20),
-                avatar:getProfile(socket.data.profileId)?.avatar||null
+                avatar:getProfile(socket.data.profileId)?.avatar||null,
+                fighterCharacter:"clinty"
             }],
             cards:{},
             assignments:{},
@@ -1321,7 +1337,8 @@ io.on("connection",socket=>{
             id:socket.id,
             profileId:socket.data.profileId,
             name:playerName,
-            avatar:getProfile(socket.data.profileId)?.avatar||null
+            avatar:getProfile(socket.data.profileId)?.avatar||null,
+            fighterCharacter:"clinty"
         });
 
         socket.join(room.code);
@@ -1629,7 +1646,7 @@ io.on("connection",socket=>{
             return cb({ok:false,error:"Necesitáis al menos 2 jugadores."});
 
         if(room.mode==="chess"){if(room.players.length!==2)return cb({ok:false,error:"El ajedrez necesita exactamente 2 jugadores."});room.chess={board:[["br","bn","bb","bq","bk","bb","bn","br"],["bp","bp","bp","bp","bp","bp","bp","bp"],[null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null],["wp","wp","wp","wp","wp","wp","wp","wp"],["wr","wn","wb","wq","wk","wb","wn","wr"]],turn:0,turnId:room.players[0].id,color:"w",finished:false,status:"Turno de blancas.",moves:0};room.started=true;room.finished=false;room.lastMessage="♟️ ¡Comienza la partida de ajedrez!";cb({ok:true});sendStates(room);return;}
-        if(room.mode==="clinty_fighters"){const allowed=["clinty","peter","sans","jotaro","peashooter","stick"];room.fighters={players:room.players.map((p,i)=>({id:p.id,name:p.name,character:allowed[i%allowed.length],x:220+i*440,y:365,hp:100,face:i? -1:1,star:false,shield:false})),status:"¡Luchad! Mueveos, saltad y atacad."};room.started=true;room.finished=false;room.lastMessage="🥊 ¡Clinty Fighters comienza!";cb({ok:true});sendStates(room);return;}
+        if(room.mode==="clinty_fighters"){const allowed=["clinty","peter","sans","jotaro","peashooter","stick"];room.fighters={players:room.players.map((p,i)=>({id:p.id,name:p.name,character:allowed.includes(p.fighterCharacter)?p.fighterCharacter:"clinty",x:220+i*440,y:365,hp:100,face:i? -1:1,star:false,shield:false})),status:"¡Luchad! Mueveos, saltad y atacad."};room.started=true;room.finished=false;room.lastMessage="🥊 ¡Clinty Fighters comienza!";cb({ok:true});sendStates(room);return;}
         if(room.mode==="uno"){const ids=shuffle(room.players.map(p=>p.id));const deck=makeUnoDeck();const hands=Object.fromEntries(ids.map(id=>[id,[]]));for(let r=0;r<7;r++)for(const id of ids)hands[id].push(deck.pop());let first=deck.pop();while(first&&(first.color==="wild"||["skip","reverse","draw2"].includes(first.value))){deck.unshift(first);first=deck.pop();}room.uno={phase:"play",players:ids,hands,deck,discard:[first],color:first.color,direction:1,turnIndex:0,calledUno:{},winner:null};room.started=true;room.finished=false;room.lastMessage="🃏 ¡UNO empieza! Juega una carta del mismo color o número.";cb({ok:true});sendStates(room);return;}
         if(room.mode==="clinty_party"){const cfg=room.clintyPartyConfig||{diceCount:1,mode:"board",minigamesCount:5};const order=shuffle(room.players.map(p=>p.id));const mode=cfg.mode==="minigames"?"minigames":cfg.mode==="friendship"?"friendship":"board";room.started=true;room.finished=false;room.winner=null;room.rankings=[];room.clintyParty={mode,config:{diceCount:Math.max(1,Math.min(3,Number(cfg.diceCount)||1)),minigamesCount:Math.max(1,Math.min(15,Number(cfg.minigamesCount)||5)),friendQuestions:Math.max(1,Math.min(15,Number(cfg.friendQuestions)||5)),friendSeconds:Math.max(8,Math.min(45,Number(cfg.friendSeconds)||15))},phase:mode==="minigames"?"vote":mode==="friendship"?"friend_answer":"turn",order,turnIndex:0,turnId:order[0],lastTurnId:null,positions:Object.fromEntries(room.players.map(p=>[p.id,0])),routes:Object.fromEntries(room.players.map(p=>[p.id,null])),totalScores:Object.fromEntries(room.players.map(p=>[p.id,0])),round:1,votes:{},minigame:null,results:[],lastRoll:null,deadline:null,friendship:mode==="friendship"?{questionIndex:0,totalQuestions:Math.max(1,Math.min(15,Number(cfg.friendQuestions)||5))*room.players.length,subjectIndex:0,subjectId:order[0],phase:"subject",scores:{},matrix:{},answers:{},deadline:Date.now()+(Number(cfg.friendSeconds)||15)*1000}:null};room.lastMessage=mode==="board"?`🎲 ¡Clinty Party empieza! ${room.players.find(p=>p.id===order[0])?.name||"El primer jugador"} comienza.`:mode==="friendship"?`💗 ¡Empieza Test de Amistad! ${room.players.find(p=>p.id===order[0])?.name||"Un jugador"} responde primero.`:`🎮 ¡Clinty Party: modo solo minijuegos! Votad el primer reto.`;cb({ok:true});if(mode==="friendship")startFriendQuestion(room);else sendStates(room);return;}
 
