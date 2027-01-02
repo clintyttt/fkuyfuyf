@@ -750,6 +750,26 @@ io.on("connection",socket=>{
     socket.on("account:register",({username,password,guestProfileId}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const name=String(username||"").trim();const key=name.toLocaleLowerCase("es");const pass=String(password||"");if(!/^[a-zA-Z0-9_]{3,20}$/.test(name))return reply({ok:false,error:"El usuario debe tener entre 3 y 20 caracteres: letras, números o _."});if(pass.length<8||pass.length>128)return reply({ok:false,error:"La contraseña debe tener entre 8 y 128 caracteres."});if(database.accounts[key])return reply({ok:false,error:"Ese usuario ya existe."});const profileId=typeof guestProfileId==="string"&&getProfile(guestProfileId)?guestProfileId:require("crypto").randomUUID();const salt=require("crypto").randomBytes(16).toString("hex");const hash=require("crypto").scryptSync(pass,salt,64).toString("hex");database.accounts[key]={username:name,profileId,salt,hash,createdAt:Date.now()};const profile=getProfile(profileId);profile.publicName=name;socket.data.profileId=profileId;saveDatabase();reply({ok:true,profileId,username:name,profile:profilePayload(profile)});});
     socket.on("account:login",({username,password}={},cb)=>{const reply=typeof cb==="function"?cb:()=>{};const key=String(username||"").normalize("NFKC").trim().toLocaleLowerCase("es");const account=database.accounts?.[key]||Object.values(database.accounts||{}).find(a=>String(a.username||"").normalize("NFKC").trim().toLocaleLowerCase("es")===key);if(!account)return reply({ok:false,error:"No se encuentra esa cuenta en los datos guardados de este servidor. Comprueba que estás usando el mismo servidor y que su almacenamiento persistente no se ha reiniciado."});const crypto=require("crypto");if(!account.salt||!account.hash)return reply({ok:false,error:"La cuenta tiene un formato antiguo o incompleto. El administrador debe restaurar la base de datos anterior."});const actual=crypto.scryptSync(String(password||""),account.salt,64);const expected=Buffer.from(account.hash,"hex");if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return reply({ok:false,error:"Usuario o contraseña incorrectos. Comprueba mayúsculas, espacios y teclado."});const profile=getProfile(account.profileId);if(!profile)return reply({ok:false,error:"No se pudo cargar el progreso de la cuenta."});socket.data.profileId=account.profileId;reply({ok:true,profileId:account.profileId,username:account.username,profile:profilePayload(profile)});});
 
+    socket.on("account:update",({currentPassword,username,password}={},cb)=>{
+        const reply=typeof cb==="function"?cb:()=>{};
+        const profileId=socket.data.profileId;
+        if(!profileId)return reply({ok:false,error:"Inicia sesión antes de cambiar los datos de tu cuenta."});
+        const account=Object.values(database.accounts||{}).find(a=>a.profileId===profileId);
+        if(!account)return reply({ok:false,error:"No se encontró una cuenta registrada para este perfil."});
+        const crypto=require("crypto");
+        if(!account.salt||!account.hash)return reply({ok:false,error:"La cuenta no tiene credenciales válidas."});
+        const actual=crypto.scryptSync(String(currentPassword||""),account.salt,64);
+        const expected=Buffer.from(account.hash,"hex");
+        if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return reply({ok:false,error:"La contraseña actual no es correcta."});
+        const nextName=String(username||"").trim();
+        const nextPass=String(password||"");
+        if(nextName&&!/^[a-zA-Z0-9_]{3,20}$/.test(nextName))return reply({ok:false,error:"El usuario debe tener entre 3 y 20 caracteres: letras, números o _."});
+        if(nextPass&&(nextPass.length<8||nextPass.length>128))return reply({ok:false,error:"La nueva contraseña debe tener entre 8 y 128 caracteres."});
+        if(nextName){const newKey=nextName.normalize("NFKC").toLocaleLowerCase("es");const taken=Object.entries(database.accounts||{}).some(([key,a])=>key!==Object.keys(database.accounts).find(k=>database.accounts[k]===account)&&String(a.username||"").normalize("NFKC").toLocaleLowerCase("es")===newKey);if(taken)return reply({ok:false,error:"Ese nombre de usuario ya está en uso."});const oldKey=Object.keys(database.accounts).find(k=>database.accounts[k]===account);if(oldKey&&oldKey!==newKey)delete database.accounts[oldKey];account.username=nextName;database.accounts[newKey]=account;const profile=getProfile(profileId);if(profile)profile.publicName=nextName;}
+        if(nextPass){account.salt=crypto.randomBytes(16).toString("hex");account.hash=crypto.scryptSync(nextPass,account.salt,64).toString("hex");}
+        saveDatabase();reply({ok:true,username:account.username});
+    });
+
     socket.on("profile:get",({profileId},cb)=>{
         const profile=getProfile(profileId);
         if(!profile)return cb({ok:false,error:"Perfil no válido."});
